@@ -120,21 +120,18 @@ LS'te durum aynıdır. [R6]'ya göre hız aralığı 12…14.5 kbps ±1 %, yani 
 
 ### 3.3 X'in ölçüm referansı (`half_ref`)
 
-ARINC'te X, darbenin "yüksek" süresidir. Bu süre kenarların hangi noktasından ölçülür? Uygulama iki seçenek sunar. Bu seçim yalnız eşik etkisi formüllerindeki c sabitlerini değiştirir.
+ARINC'te X, darbenin "yüksek" süresidir. Ölçümün kenarın hangi noktasından yapıldığı, eşik etkisi formüllerindeki c sabitlerini belirler.
+- **c_r:** X'in başladığı noktanın, yükselen rampa üzerindeki oranı.
+- **c_f:** X'in bittiği noktanın, düşen geçişteki seviyesi (A'ya oranı).
 
 | Seçenek | X'in başlangıcı | X'in bitişi | c_r | c_f |
 |---|---|---|---|---|
-| **ARINC (varsayılan)**, "Rise → Fall başlangıcı" | yükselen rampanın başı | düşen rampanın başı | 0 | 1 |
+| **ARINC (%10 → %10)**, varsayılan | yükselen geçişin %10 noktası | düşen geçişin %10 noktası (seviyenin %90'ı) | 0.1 | 0.9 |
 | %50 – %50 | yükselen kenarın %50 noktası | düşen kenarın %50 noktası | 0.5 | 0.5 |
 
-> **Kaynakla karşılaştırma:** [R6] s. 12 şekline göre X, iki geçişin **%10 noktaları** arasında ölçülür (§1.2). Uygulamadaki "ARINC" seçeneği X'i rampanın **başından** (%0) ölçer (c_r = 0, c_f = 1).
->
-> Şekle birebir karşılık gelen sabitler c_r = 0.1 ve c_f = 0.9'dur. Rampa, %10 noktasından 0.1·t/k kadar önce başlar. Bu yüzden x = V1/A − 0.1 ve y = 0.9 − VN/A olur.
->
-> - **Eğimler eşitse** (t_r = t_f) iki tanım aynı X'i verir.
-> - **Worst-case köşelerde** eğimler farklı seçildiği için (Pmin'de t_r = 2, t_f = 1 µs) mevcut tanım pencereyi her iki yönde 0.1·|t_r − t_f|/k kadar geniş tutar: HS'te 0.125 µs, LS'te 1.25 µs.
->
-> Bu fark muhafazakâr yöndedir: geçerli bir sinyali reddetmez, yalnız pencereyi biraz genişletir.
+Varsayılan seçenek [R6] s. 12 şeklinin birebir karşılığıdır (§1.2). TX hesabı da (§5) aynı %10 tanımını kullanır. Böylece RX ve TX tarafında X aynı noktalardan ölçülür.
+
+> Eski sürümlerdeki "ARINC (Rise → Fall başlangıcı)" seçeneği X'i rampanın en başından (%0) ölçüyordu (c_r = 0, c_f = 1). Bu seçenekle kaydedilmiş proje dosyaları açıldığında yeni %10 seçeneğine çevrilir. İki tanım arasındaki fark (0.1·|t_r − t_f|/k) yalnız eğimler eşit değilken ortaya çıkar.
 
 ---
 
@@ -158,35 +155,39 @@ Neden en hızlı hız MIN'e, en yavaş hız MAX'a yazılıyor? LS profilinde (12
 
 ### Adım 2: Eşik etkisi (E_r, E_f)
 
-Rampa doğrusaldır: t = 0 anında 0 V'tan başlar ve T = t_r/k süre sonunda A'ya ulaşır. Alıcının "ONE" dediği an, giriş V1'i geçtiği andır:
+Rampa doğrusaldır: t = 0 anında 0 V'tan başlar ve T_r = t_r/k süre sonunda A'ya ulaşır. Alıcının "ONE" dediği an, giriş V1'i geçtiği andır:
 
 $$t_{on}=\frac{V_1}{A}\cdot\frac{t_r}{k}$$
 
-X ölçümü yükselen rampanın başından başlar (c_r = 0). Bu yüzden darbenin başı X'e göre t_on kadar gecikir, yani darbe t_on kadar kısalır. Düşen kenarda alıcı, giriş VN'nin altına inince "NULL" der. Bu, düşen rampanın başlangıcından (1 − VN/A)·t_f/k sonradır; darbe bu kadar uzar. Genel hâl:
+**Yükselen kenar.** X, yükselen geçişin %10 noktasında başlar, yani c_r·T_r anında. Alıcı darbeyi bu noktadan (V1/A − c_r)·T_r kadar sonra görür; darbe bu kadar kısalır.
+
+**Düşen kenar.** X, düşen geçişin c_f seviyesinde (%90) biter. Düşen rampa bu noktadan (1 − c_f)·T_f önce başlar. Giriş VN'nin altına, rampa başından (1 − VN/A)·T_f sonra iner. Bu, X'in bitişinden (c_f − VN/A)·T_f sonrasıdır; darbe bu kadar uzar.
+
+Genel hâl:
 
 $$x=\frac{V_1}{A}-c_r,\qquad E_r=-x\frac{t_r}{k};\qquad y=c_f-\frac{V_N}{A},\qquad E_f=y\frac{t_f}{k}$$
 
 **En kötü köşelerin seçimi.**
-- **Pmin:** −x·t_r en küçük olmalıdır. Bu, x en büyükken olur: x₁ = V1_MAX / A_MIN. y en küçük olmalıdır: y₁ = c_f − VN_MAX / A_MIN. Eğim için t_MIN ve t_MAX ikisi de denenir ve küçük olan alınır (`min(...)`). Böylece x veya y'nin işareti ne olursa olsun doğru uç seçilir.
-- **Pmax:** simetrik olarak x₂ = V1_MIN / A_MAX ve y₂ = c_f − VN_MIN / A_MAX kullanılır; büyük olan uç alınır.
-- **NOM:** A = 10 V kullanılır ([R3] VDIN TYP).
+- **Pmin:** −x·t_r en küçük olmalıdır. Bu, x en büyükken olur: x₁ = V1_MAX / A_MIN − c_r. y en küçük olmalıdır: y₁ = c_f − VN_MAX / A_MIN. Eğim için t_MIN ve t_MAX ikisi de denenir ve küçük olan alınır (`min(...)`). Böylece x veya y'nin işareti ne olursa olsun doğru uç seçilir.
+- **Pmax:** simetrik olarak x₂ = V1_MIN / A_MAX − c_r ve y₂ = c_f − VN_MIN / A_MAX kullanılır; büyük olan uç alınır.
+- **NOM:** A = 10 V kullanılır ([R3] VDIN TYP): x_N = V1_NOM/10 − c_r, y_N = c_f − VN_NOM/10.
 
 Şekil 2'de bu üç durum görülür: giriş rampası, eşikleri kestiği noktalar ve FPGA'da görülen darbe.
 
 ![Şekil 2](fig/f2_rx_esik_hs.png)
 
-**HS sayısal çözüm (c_r = 0, c_f = 1):**
+**HS sayısal çözüm (c_r = 0.1, c_f = 0.9):**
 
 | | Pmin | NOM | Pmax |
 |---|---|---|---|
-| x | 6.5/6.5 = 1.00000 | 6.0/10 = 0.6 | 5.5/13 = 0.42308 |
-| E_r | min(−1·1.0/0.8, −1·2.0/0.8) = **−2.500** | −0.6·1.5/0.8 = **−1.125** | max(−0.42308·1.0/0.8, −0.42308·2.0/0.8) = **−0.52885** µs |
-| y | 1 − 4.0/6.5 = 0.38462 | 1 − 3.3/10 = 0.67 | 1 − 2.5/13 = 0.80769 |
-| E_f | min(0.38462·1.0/0.8, ·2.0/0.8) = **0.48077** | 0.67·1.5/0.8 = **1.25625** | max(·1.0/0.8, 0.80769·2.0/0.8) = **2.01923** µs |
+| x | 6.5/6.5 − 0.1 = 0.90000 | 6.0/10 − 0.1 = 0.5 | 5.5/13 − 0.1 = 0.32308 |
+| E_r | min(−0.9·1.0/0.8, −0.9·2.0/0.8) = **−2.25000** | −0.5·1.5/0.8 = **−0.93750** | max(−0.32308·1.0/0.8, −0.32308·2.0/0.8) = **−0.40385** µs |
+| y | 0.9 − 4.0/6.5 = 0.28462 | 0.9 − 3.3/10 = 0.57 | 0.9 − 2.5/13 = 0.70769 |
+| E_f | min(0.28462·1.0/0.8, 0.28462·2.0/0.8) = **0.35577** | 0.57·1.5/0.8 = **1.06875** | max(0.70769·1.0/0.8, 0.70769·2.0/0.8) = **1.76923** µs |
 
 Pmin köşesinde V1_MAX = A_MIN = 6.5 V'tur. Bu, alıcının darbeyi ancak rampanın tepesinde tanıdığı sınır durumdur. ARINC ve HI-8591 ikisi de bu noktayı (6.5 V) garanti eder. Bu yüzden Pmin bu sınırın ötesine geçemez.
 
-LS 12.5k'de aynı formül E_r = −18.75 / −7.5 / −2.644 µs ve E_f = 2.404 / 8.375 / 15.144 µs verir (Şekil 3).
+LS 12.5k'de aynı formül E_r = −16.875 / −6.250 / −2.019 µs ve E_f = 1.779 / 7.125 / 13.269 µs verir (Şekil 3).
 
 ![Şekil 3](fig/f3_rx_esik_ls.png)
 
@@ -237,13 +238,17 @@ Bit süresi gecikmelerden etkilenmez: ardışık iki yükselen kenar aynı gecik
 
 | HS | Pmin | NOM | Pmax |
 |---|---|---|---|
-| P | 4.75 − 2.5 + 0.48077 + 0 − 1.01084 = **1.71993** | 5 − 1.125 + 1.25625 + 0.60142 − 0.59858 = **5.13409** | 5.25 − 0.52885 + 2.01923 + 1.01748 − 0 = **7.75786** µs |
+| P | 4.75 − 2.25 + 0.35577 + 0 − 1.01084 = **1.84493** | 5 − 0.9375 + 1.06875 + 0.60142 − 0.59858 = **5.13409** | 5.25 − 0.40385 + 1.76923 + 1.01748 − 0 = **7.63286** µs |
 | B | **9.75** | **10** | **10.25** µs |
-| N | 9.75 − 7.75786 = **1.99214** | 10 − 5.13409 = **4.86591** | 10.25 − 1.71993 = **8.53007** µs |
+| N | 9.75 − 7.63286 = **2.11714** | 10 − 5.13409 = **4.86591** | 10.25 − 1.84493 = **8.40507** µs |
 
 ![Şekil 6](fig/f6_pulse_butcesi_ls.png)
 
-LS 12.5k: P = **20.643 / 40.878 / 55.517 µs**, N = **22.483 / 39.122 / 61.357 µs**.
+LS 12.5k:
+- P_MIN = 38 − 16.875 + 1.77885 + 0 − 1.01084 = **21.89301 µs**
+- P_NOM = **40.87784 µs**
+- P_MAX = 42 − 2.01923 + 13.26923 + 1.01748 − 0 = **54.26748 µs**
+- N = **23.73252 / 39.12216 / 60.10699 µs**
 
 ### Adım 6: Test toleransı ve clock kuantalaması
 
@@ -257,14 +262,14 @@ Neden **floor ve f_lo** MIN için kullanılıyor? Saat yavaşsa aynı süre daha
 
 | HS | µs (ε dahil) | × f | clk |
 |---|---|---|---|
-| Min Pulse | 1.71993·0.95 = 1.63394 | ×49.9975 = 81.69 | **81** |
-| Max Pulse | 7.75786·1.05 = 8.14575 | ×50.0025 = 407.31 | **408** |
-| Min Bit | 9.2625 | 463.10 | **463** |
-| Max Bit | 10.7625 | 538.15 | **539** |
-| Min Null | 1.89253 | 94.62 | **94** |
-| Max Null | 8.95657 | 447.85 | **448** |
+| Min Pulse | 1.84493·0.95 = 1.75268 | ×49.9975 = 87.63 | **87** |
+| Max Pulse | 7.63286·1.05 = 8.01450 | ×50.0025 = 400.75 | **401** |
+| Min Bit | 9.75·0.95 = 9.2625 | ×49.9975 = 463.10 | **463** |
+| Max Bit | 10.25·1.05 = 10.7625 | ×50.0025 = 538.15 | **539** |
+| Min Null | 2.11714·0.95 = 2.01128 | ×49.9975 = 100.56 | **100** |
+| Max Null | 8.40507·1.05 = 8.82532 | ×50.0025 = 441.29 | **442** |
 
-LS 12.5k: 980 / 2915 / 3704 / 4306 / 1067 / 3222 clk. Bu değerler `a429_presets_pkg.vhd`'deki 50 MHz preset sabitleriyle aynıdır.
+LS 12.5k: 1039 / 2850 / 3704 / 4306 / 1127 / 3156 clk. Bu değerler `a429_presets_pkg.vhd`'deki 50 MHz preset sabitleriyle aynıdır.
 
 ![Şekil 7](fig/f7_pencereler_hs.png)
 ![Şekil 8](fig/f8_pencereler_ls.png)
@@ -274,12 +279,12 @@ LS 12.5k: 980 / 2915 / 3704 / 4306 / 1067 / 3222 clk. Bu değerler `a429_presets
 | Değer | Formül | HS | LS 12.5k |
 |---|---|---|---|
 | Word Gap referansı | C_gap = 4·C_bit,MIN | 4·463 = **1852** | **14816** |
-| Glitch Filter Size | max(1, ⌊C_ref·r⌋), C_ref = Min Pulse, r = 0.25 | ⌊81·0.25⌋ = **20** | **245** |
-| Pulse Glitch Error | ⌊C_P,ref·0.10⌋ | ⌊81·0.1⌋ = **8** | **98** |
-| Null Glitch Error | ⌊C_N,ref·0.10⌋ | ⌊94·0.1⌋ = **9** | **106** |
+| Glitch Filter Size | max(1, ⌊C_ref·r⌋), C_ref = Min Pulse, r = 0.25 | ⌊87·0.25⌋ = **21** | **259** |
+| Pulse Glitch Error | ⌊C_P,ref·0.10⌋ | ⌊87·0.1⌋ = **8** | **103** |
+| Null Glitch Error | ⌊C_N,ref·0.10⌋ | ⌊100·0.1⌋ = **10** | **112** |
 | Gap Glitch Error | ⌊C_gap·0.10⌋ | **185** | **1481** |
 
-**Word Gap referansı neden 4·Min Bit?** [R2]'ye göre word'ler arasında en az 4 bit süresi NULL bulunur. Bir word içindeki iki bit arasındaki null en fazla N_MAX'tır (HS'te 448 clk ≈ 0.9 bit). Gap ise 4 bitten uzundur. 4·C_bit,MIN eşiği bu iki durumu güvenle ayırır: word içi null eşiğe hiç ulaşamaz, gerçek bir gap ise eşiği her zaman aşar.
+**Word Gap referansı neden 4·Min Bit?** [R2]'ye göre word'ler arasında en az 4 bit süresi NULL bulunur. Bir word içindeki iki bit arasındaki null en fazla N_MAX'tır (HS'te 442 clk ≈ 0.88 bit). Gap ise 4 bitten uzundur. 4·C_bit,MIN eşiği bu iki durumu güvenle ayırır: word içi null eşiğe hiç ulaşamaz, gerçek bir gap ise eşiği her zaman aşar.
 
 Glitch filtresi ve glitch hata oranları (0.25 ve 0.10) **tasarım tercihidir**; bir standarttan gelmez. Filtre boyutunun Min Pulse ve Min Null'dan küçük olduğu `checks` listesinde denetlenir.
 
@@ -287,7 +292,7 @@ Glitch filtresi ve glitch hata oranları (0.25 ve 0.10) **tasarım tercihidir**;
 
 - V1_MAX ≤ A_MIN: alıcı, en zayıf geçerli sinyali tanıyabilmelidir.
 - VN_MAX < V1_MIN: eşikler çakışmamalıdır.
-- Pulse tepesinde düz bölge vardır: T_½,MIN > t_r,MAX/k. Yani rampa, darbe bitmeden tamamlanır.
+- Pulse tepesinde düz bölge vardır: T_½,MIN − (1 − c_r)·t_r,MAX/k − (1 − c_f)·t_f,MAX/k > 0. Yani yükselen rampa, düşen rampa başlamadan tamamlanır. HS: 4.75 − 0.9·2.5 − 0.1·2.5 = 2.25 µs > 0 ✓.
 - Min Pulse > 0.
 - Glitch filtresi < Min Pulse ve < Min Null.
 - Max Pulse < Min Bit.
@@ -366,7 +371,7 @@ Pulse ve null düz bölgelerinin pozitif olması, sinyalin tam genliğe (Vdiff �
 
 ### Adım 5: TX → RX uyumu
 
-Şekil 7 ve 8, TX'in ürettiği nominal değerlerin (HS: 250 / 500 / 250 clk) RX kabul pencerelerinin ortasında kaldığını gösterir. Örneğin HS Pulse penceresi 81…408 clk, Null penceresi 94…448 clk'tir. Bu yüzden loopback testi, kenar köşelerinde bile pencere dışına çıkmaz.
+Şekil 7 ve 8, TX'in ürettiği nominal değerlerin (HS: 250 / 500 / 250 clk) RX kabul pencerelerinin ortasında kaldığını gösterir. Örneğin HS Pulse penceresi 87…401 clk, Null penceresi 100…442 clk'tir. Bu yüzden loopback testi, kenar köşelerinde bile pencere dışına çıkmaz.
 
 ---
 
@@ -383,22 +388,40 @@ TX: clk (round) ─► ±ppm ─► + Δ_thr (FPGA→driver eşiği) + Δ_drv (H
 
 ---
 
-## 7. Bu incelemede bulunan ve düzeltilen hata
+## 7. Bu incelemede yapılan düzeltmeler
 
-| # | Yer | Hata | Düzeltme |
+| # | Yer | Sorun | Düzeltme |
 |---|---|---|---|
 | 1 | `txcfg.py`, TX tek bit dalga formu (`single`) | Hattaki yükselen kenar zamanı `max(t_PLH, T_r/2)` ile hesaplanıyor ve bu değer %50 noktası kabul ediliyordu. [R4] Figure 2'ye göre t_plhx, VDIFF'in **%10** noktasına kadar ölçülür. Örneğin HS NOM'da %10 noktası 0.50 µs, %50 noktası 1.25 µs'dir; eski grafik 0.94 µs gösteriyordu. | `ton_10 = max(t_PLH, 0.1·T_r)` (nedensellik: rampa giriş kenarından önce başlayamaz), `toff_10 = ton_10 + P_line`. %50 noktaları bilgi olarak `ton_50 = ton_10 + 0.4·T_r` ile hesaplanır. Grafikler (`charts.py`) rampaları %10 noktalarına göre çizer. |
 | 2 | `txcfg.py`, düz bölge formülleri | `P − (T_r + T_f)/2` formülü %50–%50 tanımına aitti. Süreler %10 noktaları arasında ölçüldüğü için tutarsızdı. | `P − 0.9·T_r − 0.1·T_f` ve `N − 0.9·T_f − 0.1·T_r`. Varsayılan driver'larda T_r = T_f olduğundan sayısal sonuç değişmez. |
+| 3 | `model.py`, RX "ARINC" X referansı | X rampanın en başından (%0) ölçülüyordu (c_r = 0, c_f = 1). [R6] s. 12 şekli X'i geçişlerin %10 noktaları arasında tanımlar. | c_r = 0.1, c_f = 0.9. Seçeneğin adı "ARINC (%10 → %10)" oldu; eski proje dosyalarındaki adlar yeni seçeneğe çevrilir. `_single_bit` (rampa başı `fs`, X başı `hs`), düz bölge kontrolü ve `formulas.py` gösterimi aynı tanıma göre güncellendi. |
 
-**Etki alanı:** Bu düzeltmeler yalnız TX tek bit ve örnek dalga formu grafiklerini etkiler. Register değerleri, HS/LS preset'leri ve RTL değişmez.
+**Etki alanı:**
+- Düzeltme 1 ve 2 yalnız TX grafiklerini etkiler; TX register ve preset değerleri değişmez.
+- Düzeltme 3 RX kabul pencerelerini, eğimler eşit olmayan köşelerde 0.1·|t_r − t_f|/k kadar daraltır. 50 MHz preset değerleri şöyle değişti:
 
-RX hesabının (`model.py`) bütün adımları elle yeniden türetildi ve sayısal olarak doğrulandı; hata bulunmadı. `formulas.py`'deki formül gösterimi `compute()` ile birebir uyumludur.
+| Preset | Eski | Yeni |
+|---|---|---|
+| HS Glitch Filter / Min Pulse / Max Pulse | 20 / 81 / 408 | **21 / 87 / 401** |
+| HS Null Glitch Error | 9 | **10** |
+| LS Glitch Filter / Min Pulse / Max Pulse | 245 / 980 / 2915 | **259 / 1039 / 2850** |
+| LS Pulse / Null Glitch Error | 98 / 106 | **103 / 112** |
+
+Min/Max Bit ve Gap değerleri değişmedi.
+
+`arinc429_ip.vhd` (gen_axil_spec.py) ve `a429_presets_pkg.vhd` yeniden üretildi. Şu testler geçti:
+- Python 46/46,
+- Vivado xsim 23/23,
+- GHDL/Icarus test paketi,
+- 13 formal ispat.
+
+RX hesabının diğer bütün adımları (köşe seçimleri, gecikme fonksiyonu ve minimum noktası, yuvarlama yönleri) elle yeniden türetildi ve sayısal olarak doğrulandı; başka hata bulunmadı.
 
 ---
 
 ## 8. Hassasiyet ve sınırlar
 
-- **En baskın etki eşik etkisidir.** HS'te E_r ve E_f toplam ±2 µs'yi aşar; alıcı gecikmesi ±1 µs civarındadır. Pmin'in bu kadar küçük çıkmasının (1.72 µs) nedeni bunlardır: en zayıf geçerli genlik (6.5 V), en yüksek eşik (6.5 V) ve en yavaş eğim (2 µs) aynı anda seçilir.
+- **En baskın etki eşik etkisidir.** HS'te E_r ve E_f toplam ±2 µs'yi aşar; alıcı gecikmesi ±1 µs civarındadır. Pmin'in bu kadar küçük çıkmasının (1.84 µs) nedeni bunlardır: en zayıf geçerli genlik (6.5 V), en yüksek eşik (6.5 V) ve en yavaş eğim (2 µs) aynı anda seçilir.
 - **Kablo etkisi** (hat uzunluğu, stub, alıcı sayısı) modelde ayrıca yoktur. [R2] alıcı girişindeki gerilimin bunlara bağlı olduğunu belirtir. Model bu etkiyi A_MIN…A_MAX (6.5…13 V) ve eğim toleransıyla kapsar.
 - **Doğrusal rampa** varsayımı kullanılır. Gerçek kenarlar RC benzeri olabilir; 10–90 % tanımı bu farkı sınırlar.
 
@@ -410,7 +433,7 @@ RX hesabının (`model.py`) bütün adımları elle yeniden türetildi ve sayıs
 |---|---|
 | Bit hızları, seviyeler, 4 bit gap, RZ formatı | **Kaynakla doğrulandı** [R2], [R6] s. 10–11 |
 | Y ±2.5 %, X ±5 %, rise/fall 1.5 ±0.5 ve 10 ±5 µs | **Kaynakla doğrulandı** [R6] s. 12; eğimler [R4] ile aynıdır. |
-| X ölçüm referansı | [R6] şekli: geçişlerin %10 noktaları arası. TX hesabı bu tanımı kullanır. RX "ARINC" seçeneği rampa başını (%0) kullanır; bu muhafazakârdır (§3.3). |
+| X ölçüm referansı | **Kaynakla doğrulandı** [R6] s. 12 şekli: geçişlerin %10 noktaları arası. RX ("ARINC (%10 → %10)", c_r = 0.1, c_f = 0.9) ve TX hesabı bu tanımı kullanır (§3.3, §5). |
 | HI-8591: V1_MAX 6.5 V, VN_MIN 2.5 V, nominal 6.0 V ve 3.3 V, t_P TYP 600 / MAX 1000 ns, t_rr/t_fr 15/50 ns, VCC ±10 %, VOH/VOL | **Datasheet garantisi / tipik** [R3] |
 | HI-8591: V1_MIN 5.5 V, VN_MAX 4.0 V | **Varsayım** (datasheet yalnız "just below 6.5 V" ve "just above 2.5 V" der) |
 | HI-8591: t_P MIN = 0, t_rr/t_fr MIN = 0 | **Fiziksel alt sınır** (datasheet'te "–") |

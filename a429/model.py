@@ -8,8 +8,10 @@ from dataclasses import dataclass, field, asdict
 from .regs import RX_CONFIG_SPECS, RegMap, channel_prefix
 from .txlive import default_tx_live
 
-HB_ARINC = "ARINC (Rise → Fall başlangıcı)"
-LEGACY_HB_ARINC = "ARINC (rise başı → fall başı)"   # eski proje dosyaları
+# ARINC 429 Tutorial (AIM OVIEW429 v2.1, s. 12) şekli: ½ bit time, Rise Time aralığının başlangıcından
+# (yükselen geçişin %10 noktası) Fall Time aralığının başlangıcına (düşen geçişin %10 noktası = seviyenin %90'ı) ölçülür.
+HB_ARINC = "ARINC (%10 → %10)"
+LEGACY_HB_ARINC = ("ARINC (rise başı → fall başı)", "ARINC (Rise → Fall başlangıcı)")   # eski proje dosyaları
 HB_50 = "%50 – %50"
 NOM_AMP = 10.0                          # nominal ARINC diferansiyel genliği (V)
 ROW_PULSE = "FPGA'da görülen Pulse süresi (µs)"
@@ -150,7 +152,7 @@ class ConfigInputs:
     def from_dict(d, link=None):
         d = dict(d)
         d.pop("regmap", None)           # eski dosyalardaki komut/register şablonu artık kullanılmıyor
-        if d.get("half_ref") == LEGACY_HB_ARINC:
+        if d.get("half_ref") in LEGACY_HB_ARINC:
             d["half_ref"] = HB_ARINC
         prof = [SpecProfile(**p) for p in d.pop("profiles", [])] or copy.deepcopy(DEFAULT_PROFILES)
         make_ic = lambda x: ICParams(**{k: (tuple(v) if isinstance(v, (list, tuple)) else v) for k, v in x.items()
@@ -230,7 +232,9 @@ def compute(ci: ConfigInputs, rm: RegMap | None = None, channel: str = "RX0") ->
     fall = (p.fall_nom - p.fall_tol, p.fall_nom, p.fall_nom + p.fall_tol)
     amin, amax, k = p.amp_min, p.amp_max, p.k
     arinc = ci.half_ref == HB_ARINC
-    cr, cf = (0.0, 1.0) if arinc else (0.5, 0.5)
+    # c_r: X başlangıcının yükselen rampadaki yeri, c_f: X bitişinin düşen geçişteki seviyesi (A'ya oran).
+    # ARINC: %10 noktaları (c_r = 0.1, c_f = 0.9) · %50 – %50: c_r = c_f = 0.5
+    cr, cf = (0.1, 0.9) if arinc else (0.5, 0.5)
     x1 = ic.v_one[2] / amin - cr; x2 = ic.v_one[0] / amax - cr
     y1 = cf - ic.v_null[2] / amin; y2 = cf - ic.v_null[0] / amax
     xn = ic.v_one[1] / NOM_AMP - cr; yn = cf - ic.v_null[1] / NOM_AMP
@@ -282,7 +286,8 @@ def compute(ci: ConfigInputs, rm: RegMap | None = None, channel: str = "RX0") ->
     checks = [
         ("One/Zero eşiği MAX ≤ Receiver giriş genliği MIN", ic.v_one[2] <= amin),
         ("Null eşiği MAX < One/Zero eşiği MIN", ic.v_null[2] < ic.v_one[0]),
-        ("Pulse tepesinde düz bölge var", (thalf[0] - rise[2] / k) > 0 if arinc else (thalf[0] - (rise[2] + fall[2]) / (2 * k)) > 0),
+        # düz bölge = X − (1 − c_r)·Tr − c_f'nin tümleyeni (1 − c_f)·Tf  (Tr, Tf: tam rampa = t / k)
+        ("Pulse tepesinde düz bölge var", (thalf[0] - (1 - cr) * rise[2] / k - (1 - cf) * fall[2] / k) > 0),
         ("Min Pulse > 0", minp > 0),
         ("Glitch Filter Size < Min Pulse", c["gf"] < c["minp"]),
         ("Glitch Filter Size < Min Null", c["gf"] < c["minn"]),
@@ -371,8 +376,9 @@ def _single_bit(ci, p, rise, fall, thalf, tbit, arinc, cr, cf, fv, drise, dfall)
     }
     for name, d in cases.items():
         d["Tr"], d["Tf"] = d["tr"] / k, d["tf"] / k
-        d["fs"] = d["th"] if arinc else d["Tr"] / 2 + d["th"] - d["Tf"] / 2
-        d["hs"] = 0.0 if arinc else d["Tr"] / 2
+        # zaman 0 = yükselen rampanın başı; X, rampanın c_r noktasından (hs) düşen geçişin c_f seviyesine ölçülür
+        d["hs"] = cr * d["Tr"]
+        d["fs"] = d["hs"] + d["th"] - (1 - cf) * d["Tf"]       # düşen rampanın başı
         d["ton"] = d["Tr"] * d["V1"] / d["A"]
         d["toff"] = d["fs"] + d["Tf"] * (1 - d["VN"] / d["A"])
         d["oon"], d["ooff"] = d["ton"] + d["don"], d["toff"] + d["doff"]

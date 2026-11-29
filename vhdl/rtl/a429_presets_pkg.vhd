@@ -38,26 +38,26 @@ package a429_presets_pkg is
     -- ±%2.5 bit toleransı, ±%5 test toleransı, alıcı eşik/gecikme etkileri ve
     -- ±50 ppm saat toleransı ile genişletilmiştir.
     constant C_RX_PRESET_HS : t_rx_cfg := (
-        glitch_filter_size => u16(20),     -- 0.4 µs
-        min_pulse          => u16(81),     -- 1.62 µs
-        max_pulse          => u16(408),    -- 8.16 µs
+        glitch_filter_size => u16(21),     -- 0.42 µs
+        min_pulse          => u16(87),     -- 1.74 µs
+        max_pulse          => u16(401),    -- 8.02 µs
         min_bit            => u16(463),    -- 9.26 µs
         max_bit            => u16(539),    -- 10.78 µs
         max_pulse_err      => u16(8),      -- pulse fazında en fazla 8 glitch clk
-        max_null_err       => u16(9),      -- null fazında en fazla 9 glitch clk
+        max_null_err       => u16(10),     -- null fazında en fazla 10 glitch clk
         max_gap_err        => u16(185),    -- gap'te en fazla 185 glitch clk
         parity_mode        => C_PAR_ODD
     );
 
     -- RX Low Speed (12.5 kbps @ 50 MHz). Bit 80 µs = 4000 clk.
     constant C_RX_PRESET_LS : t_rx_cfg := (
-        glitch_filter_size => u16(245),    -- 4.9 µs
-        min_pulse          => u16(980),    -- 19.6 µs
-        max_pulse          => u16(2915),   -- 58.3 µs
+        glitch_filter_size => u16(259),    -- 5.18 µs
+        min_pulse          => u16(1039),   -- 20.78 µs
+        max_pulse          => u16(2850),   -- 57 µs
         min_bit            => u16(3704),   -- 74.08 µs
         max_bit            => u16(4306),   -- 86.12 µs
-        max_pulse_err      => u16(98),
-        max_null_err       => u16(106),
+        max_pulse_err      => u16(103),
+        max_null_err       => u16(112),
         max_gap_err        => u16(1481),
         parity_mode        => C_PAR_ODD
     );

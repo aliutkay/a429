@@ -41,11 +41,12 @@ def fig_waveform():
     d = compute_tx(ci)["single"]["NOM"]
     Tr, Tf, P, B, A = d["Tr"], d["Tf"], d["line_p"], d["line_b"], d["vdiff"]
     bits = [1, 0, 1, 1, 0]
-    xs, ys = [0.0], [0.0]
+    # t0 = her bitin yükselen geçişinin %10 noktası; X ve Y bu noktalardan ölçülür ([R6] s. 12)
+    xs, ys = [-0.1 * Tr - 3.0], [0.0]
     for k, b in enumerate(bits):
         t0 = k * B
         lv = A if b else -A
-        r0 = t0 - 0.1 * Tr if k else 0.0
+        r0 = t0 - 0.1 * Tr
         xs += [r0, r0 + Tr, t0 + P - 0.1 * Tf, t0 + P - 0.1 * Tf + Tf]
         ys += [0, lv, lv, 0]
     xs.append(len(bits) * B + 4 * B); ys.append(0)
@@ -59,7 +60,7 @@ def fig_waveform():
     ax.annotate("", (0, -A - 2), (B, -A - 2), arrowprops=dict(arrowstyle="<->"))
     ax.text(B / 2, -A - 3.6, "Y = 1 bit (10 µs)", ha="center", fontsize=8)
     ax.annotate("", (0, A + 0.8), (P, A + 0.8), arrowprops=dict(arrowstyle="<->", color="#C0392B"))
-    ax.text(P / 2, A - 1.3, "X = ½ bit", ha="center", color="#C0392B", fontsize=8)
+    ax.text(P + 0.6, A + 0.8, "X = ½ bit (%10 → %10)", ha="left", va="center", color="#C0392B", fontsize=8)
     ax.annotate("", (5 * B, 1.5), (9 * B, 1.5), arrowprops=dict(arrowstyle="<->", color="#1E8449"))
     ax.text(7 * B, 2.6, "Word Gap ≥ 4 bit NULL", ha="center", color="#1E8449", fontsize=8)
     ax.set_xlim(-14, 9 * B + 2); ax.set_ylim(-A - 5, A + 4.5)
@@ -85,6 +86,11 @@ def fig_rx_threshold(prof, name, title):
         ax.text(0.02 * tmax, d["V1"] + 0.25, f"V1 = {d['V1']:g} V", va="bottom", fontsize=7, color="#8E44AD")
         ax.text(0.02 * tmax, d["VN"] + 0.25, f"VN = {d['VN']:g} V", va="bottom", fontsize=7, color="#D68910")
         ax.plot([d["ton"], d["toff"]], [d["V1"], d["VN"]], "o", color="black", ms=4)
+        # X: yükselen geçişin %10 noktasından (hs) düşen geçişin %10 noktasına (%90 seviyesi)
+        hs = d["hs"]
+        ax.plot([hs, hs + th], [0.1 * A, 0.9 * A], "s", color=COL[c], ms=4)
+        ax.annotate("", (hs, 0.75 * A), (hs + th, 0.75 * A), arrowprops=dict(arrowstyle="<->", color=COL[c]))
+        ax.text(hs + th / 2, 0.75 * A + 0.3, f"X (%10 → %10) = {th:g} µs", ha="center", fontsize=7, color=COL[c])
         lo = -3.0
         ax.plot([0, d["oon"], d["oon"], d["ooff"], d["ooff"], d["tend"]], [lo, lo, lo + 2.2, lo + 2.2, lo, lo],
                 color="black", lw=1.3, label="FPGA'da görülen RX çıkışı")
@@ -95,7 +101,7 @@ def fig_rx_threshold(prof, name, title):
         ax.set_title(f"{c}: X = {th:g} µs, tr = {d['tr']:g} µs, tf = {d['tf']:g} µs, "
                      f"Dr = {d['don']:.3f} µs, Df = {d['doff']:.3f} µs", fontsize=8.5)
         ax.legend(loc="center right", fontsize=7)
-    axs[-1].set_xlabel("Zaman (µs) – 0 = giriş yükselen rampasının başlangıcı")
+    axs[-1].set_xlabel("Zaman (µs) – 0 = giriş yükselen rampasının başlangıcı · kare: X'in %10 ölçüm noktaları")
     fig.suptitle(title, fontsize=10)
     save(fig, name)
 

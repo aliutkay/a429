@@ -12,27 +12,27 @@ Bu dosya `tools/elec_doc/gen_figures.py` tarafından uygulamanın hesap motorund
 | Rise Time (µs) | 1 | 1.5 | 2 |
 | Fall Time (µs) | 1 | 1.5 | 2 |
 | Receiver giriş genliği A (V) | 6.5 | — | 13 |
-| Rising Edge eşik etkisi (µs) | -2.5 | -1.125 | -0.52885 |
-| Falling Edge eşik etkisi (µs) | 0.48077 | 1.2563 | 2.0192 |
+| Rising Edge eşik etkisi (µs) | -2.25 | -0.9375 | -0.40385 |
+| Falling Edge eşik etkisi (µs) | 0.35577 | 1.0688 | 1.7692 |
 | FPGA giriş eşiği v = Vt / VCC (alt / NOM / üst) | 0.22039 | 0.42424 | 0.6734 |
 | Rising Edge gecikmesi: Receiver giriş eşiği → FPGA (µs) | 1.0108 | 0.59858 | 0 |
 | Falling Edge gecikmesi: Receiver giriş eşiği → FPGA (µs) | 0 | 0.60142 | 1.0175 |
-| FPGA'da görülen Pulse süresi (µs) | 1.7199 | 5.1341 | 7.7579 |
+| FPGA'da görülen Pulse süresi (µs) | 1.8449 | 5.1341 | 7.6329 |
 | Receiver çıkışı Bit Time (µs) | 9.75 | 10 | 10.25 |
-| Receiver çıkışı Null süresi (µs) | 1.9921 | 4.8659 | 8.5301 |
+| Receiver çıkışı Null süresi (µs) | 2.1171 | 4.8659 | 8.4051 |
 
 | RX süre (ε ve ppm dahil) | µs | clk |
 |---|---:|---:|
-| Min Pulse | 1.6339 | 81 |
-| Max Pulse | 8.1458 | 408 |
+| Min Pulse | 1.7527 | 87 |
+| Max Pulse | 8.0145 | 401 |
 | Min Bit | 9.2625 | 463 |
 | Max Bit | 10.763 | 539 |
-| Min Null | 1.8925 | 94 |
-| Max Null | 8.9566 | 448 |
+| Min Null | 2.0113 | 100 |
+| Max Null | 8.8253 | 442 |
 | Word Gap referans süresi (4 × Min Bit) | 37.04 | 1852 |
-| Glitch Filter Size | 0.4 | 20 |
-| Pulse Glitch referans süresi | 1.62 | 81 |
-| Null Glitch referans süresi | 1.88 | 94 |
+| Glitch Filter Size | 0.42 | 21 |
+| Pulse Glitch referans süresi | 1.74 | 87 |
+| Null Glitch referans süresi | 2 | 100 |
 
 | TX değer | MIN | NOM | MAX |
 |---|---:|---:|---:|
@@ -66,27 +66,27 @@ TX clock: Pulse = 250, Null = 250, Bit = 500, Gap = 2000 clk
 | Rise Time (µs) | 5 | 10 | 15 |
 | Fall Time (µs) | 5 | 10 | 15 |
 | Receiver giriş genliği A (V) | 6.5 | — | 13 |
-| Rising Edge eşik etkisi (µs) | -18.75 | -7.5 | -2.6442 |
-| Falling Edge eşik etkisi (µs) | 2.4038 | 8.375 | 15.144 |
+| Rising Edge eşik etkisi (µs) | -16.875 | -6.25 | -2.0192 |
+| Falling Edge eşik etkisi (µs) | 1.7788 | 7.125 | 13.269 |
 | FPGA giriş eşiği v = Vt / VCC (alt / NOM / üst) | 0.22039 | 0.42424 | 0.6734 |
 | Rising Edge gecikmesi: Receiver giriş eşiği → FPGA (µs) | 1.0108 | 0.59858 | 0 |
 | Falling Edge gecikmesi: Receiver giriş eşiği → FPGA (µs) | 0 | 0.60142 | 1.0175 |
-| FPGA'da görülen Pulse süresi (µs) | 20.643 | 40.878 | 55.517 |
+| FPGA'da görülen Pulse süresi (µs) | 21.893 | 40.878 | 54.267 |
 | Receiver çıkışı Bit Time (µs) | 78 | 80 | 82 |
-| Receiver çıkışı Null süresi (µs) | 22.483 | 39.122 | 61.357 |
+| Receiver çıkışı Null süresi (µs) | 23.733 | 39.122 | 60.107 |
 
 | RX süre (ε ve ppm dahil) | µs | clk |
 |---|---:|---:|
-| Min Pulse | 19.611 | 980 |
-| Max Pulse | 58.293 | 2915 |
+| Min Pulse | 20.798 | 1039 |
+| Max Pulse | 56.981 | 2850 |
 | Min Bit | 74.1 | 3704 |
 | Max Bit | 86.1 | 4306 |
-| Min Null | 21.358 | 1067 |
-| Max Null | 64.425 | 3222 |
+| Min Null | 22.546 | 1127 |
+| Max Null | 63.112 | 3156 |
 | Word Gap referans süresi (4 × Min Bit) | 296.32 | 14816 |
-| Glitch Filter Size | 4.9 | 245 |
-| Pulse Glitch referans süresi | 19.6 | 980 |
-| Null Glitch referans süresi | 21.34 | 1067 |
+| Glitch Filter Size | 5.18 | 259 |
+| Pulse Glitch referans süresi | 20.78 | 1039 |
+| Null Glitch referans süresi | 22.54 | 1127 |
 
 | TX değer | MIN | NOM | MAX |
 |---|---:|---:|---:|
@@ -120,27 +120,27 @@ TX clock: Pulse = 2000, Null = 2000, Bit = 4000, Gap = 16000 clk
 | Rise Time (µs) | 5 | 10 | 15 |
 | Fall Time (µs) | 5 | 10 | 15 |
 | Receiver giriş genliği A (V) | 6.5 | — | 13 |
-| Rising Edge eşik etkisi (µs) | -18.75 | -7.5 | -2.6442 |
-| Falling Edge eşik etkisi (µs) | 2.4038 | 8.375 | 15.144 |
+| Rising Edge eşik etkisi (µs) | -16.875 | -6.25 | -2.0192 |
+| Falling Edge eşik etkisi (µs) | 1.7788 | 7.125 | 13.269 |
 | FPGA giriş eşiği v = Vt / VCC (alt / NOM / üst) | 0.22039 | 0.42424 | 0.6734 |
 | Rising Edge gecikmesi: Receiver giriş eşiği → FPGA (µs) | 1.0108 | 0.59858 | 0 |
 | Falling Edge gecikmesi: Receiver giriş eşiği → FPGA (µs) | 0 | 0.60142 | 1.0175 |
-| FPGA'da görülen Pulse süresi (µs) | 15.402 | 40.878 | 57.267 |
+| FPGA'da görülen Pulse süresi (µs) | 16.652 | 40.878 | 56.017 |
 | Receiver çıkışı Bit Time (µs) | 67.241 | 80 | 85.417 |
-| Receiver çıkışı Null süresi (µs) | 9.9739 | 39.122 | 70.015 |
+| Receiver çıkışı Null süresi (µs) | 11.224 | 39.122 | 68.765 |
 
 | RX süre (ε ve ppm dahil) | µs | clk |
 |---|---:|---:|
-| Min Pulse | 14.632 | 731 |
-| Max Pulse | 60.131 | 3007 |
+| Min Pulse | 15.819 | 790 |
+| Max Pulse | 58.818 | 2942 |
 | Min Bit | 63.879 | 3193 |
 | Max Bit | 89.688 | 4485 |
-| Min Null | 9.4752 | 473 |
-| Max Null | 73.516 | 3676 |
+| Min Null | 10.663 | 533 |
+| Max Null | 72.203 | 3611 |
 | Word Gap referans süresi (4 × Min Bit) | 255.44 | 12772 |
-| Glitch Filter Size | 3.64 | 182 |
-| Pulse Glitch referans süresi | 14.62 | 731 |
-| Null Glitch referans süresi | 9.46 | 473 |
+| Glitch Filter Size | 3.94 | 197 |
+| Pulse Glitch referans süresi | 15.8 | 790 |
+| Null Glitch referans süresi | 10.66 | 533 |
 
 | TX değer | MIN | NOM | MAX |
 |---|---:|---:|---:|

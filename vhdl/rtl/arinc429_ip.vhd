@@ -266,24 +266,24 @@ architecture rtl of arinc429_ip is
 
     -- HS / LS preset'leri: 50000000 Hz için a429/presets.py ile hesaplandı (clk sayısı)
     constant C_IP_RX_PRESET_HS : t_rx_cfg := (
-        glitch_filter_size => u16(20),
-        min_pulse          => u16(81),
-        max_pulse          => u16(408),
+        glitch_filter_size => u16(21),
+        min_pulse          => u16(87),
+        max_pulse          => u16(401),
         min_bit            => u16(463),
         max_bit            => u16(539),
         max_pulse_err      => u16(8),
-        max_null_err       => u16(9),
+        max_null_err       => u16(10),
         max_gap_err        => u16(185),
         parity_mode        => C_PAR_ODD
     );
     constant C_IP_RX_PRESET_LS : t_rx_cfg := (
-        glitch_filter_size => u16(245),
-        min_pulse          => u16(980),
-        max_pulse          => u16(2915),
+        glitch_filter_size => u16(259),
+        min_pulse          => u16(1039),
+        max_pulse          => u16(2850),
         min_bit            => u16(3704),
         max_bit            => u16(4306),
-        max_pulse_err      => u16(98),
-        max_null_err       => u16(106),
+        max_pulse_err      => u16(103),
+        max_null_err       => u16(112),
         max_gap_err        => u16(1481),
         parity_mode        => C_PAR_ODD
     );

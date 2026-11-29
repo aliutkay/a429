@@ -74,14 +74,14 @@ _T = {
     "Receiver giriş genliği A (V)": (["$A_{MIN},\\ A_{MAX}$ : seçili RX profilindeki değerler"], ["A"]),
     "Rising Edge eşik etkisi (µs)": (
         [r"$x_{1} = \frac{V_{1,MAX}}{A_{MIN}} - c \qquad x_{2} = \frac{V_{1,MIN}}{A_{MAX}} - c$",
-         r"$c = 0$ (ARINC referansı)   ·   $c = 0.5$ (%50 referansı)",
+         r"$c = 0.1$ (ARINC: yükselen geçişin %10 noktası)   ·   $c = 0.5$ (%50 referansı)",
          r"$E_{r,MIN} = \min\left(\frac{-x_{1}\,t_{r,MIN}}{k},\ \frac{-x_{1}\,t_{r,MAX}}{k}\right)$",
          r"$E_{r,NOM} = \frac{-x_{N}\,t_{r,NOM}}{k} \qquad x_{N} = \frac{V_{1,NOM}}{10\,V} - c$",
          r"$E_{r,MAX} = \max\left(\frac{-x_{2}\,t_{r,MIN}}{k},\ \frac{-x_{2}\,t_{r,MAX}}{k}\right)$"],
         ["Er", "V1", "A", "c", "tr", "k"]),
     "Falling Edge eşik etkisi (µs)": (
         [r"$y_{1} = c - \frac{V_{N,MAX}}{A_{MIN}} \qquad y_{2} = c - \frac{V_{N,MIN}}{A_{MAX}}$",
-         r"$c = 1$ (ARINC referansı)   ·   $c = 0.5$ (%50 referansı)",
+         r"$c = 0.9$ (ARINC: düşen geçişin %10 noktası = %90 seviyesi)   ·   $c = 0.5$ (%50 referansı)",
          r"$E_{f,MIN} = \min\left(\frac{y_{1}\,t_{f,MIN}}{k},\ \frac{y_{1}\,t_{f,MAX}}{k}\right)$",
          r"$E_{f,NOM} = \frac{y_{N}\,t_{f,NOM}}{k} \qquad y_{N} = c - \frac{V_{N,NOM}}{10\,V}$",
          r"$E_{f,MAX} = \max\left(\frac{y_{2}\,t_{f,MIN}}{k},\ \frac{y_{2}\,t_{f,MAX}}{k}\right)$"],
