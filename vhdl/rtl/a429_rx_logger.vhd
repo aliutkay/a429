@@ -14,7 +14,7 @@
 --   REQ-3 : frozen = (freeze OR global_freeze) = '1' iken gelen Word ve
 --           Error kayıtları RAM'e yazılmaz, bunun yerine drop_cnt +1 artar;
 --           Bit Diagnostic yazmaları da durdurulur.
---   REQ-4 : Dairesel RAM formatları (DESIGN.md §9):
+--   REQ-4 : Dairesel RAM formatları (vhdl/doc/DESIGN.md §3):
 --             Word (144b)    : ts(64) & word(32) & gap(32) & gap_err(16)
 --             Error (128b)   : ts(64) & code(16) & addr(16) & data(32)
 --             Bit Diag (64b) : pulse(16) & pulse_err(16) & null(16) & null_err(16)

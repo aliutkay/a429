@@ -114,7 +114,7 @@ begin
                 v_active := (chk_en = '1') and (chk_route_ok = '1');
 
                 if v_active then
-                    -- 1) RX / Timeout kontrolü (DESIGN.md: eşzamanlı Word + timeout'ta önce karşılaştırma)
+                    -- 1) RX / Timeout kontrolü (vhdl/doc/DESIGN.md §5: eşzamanlı Word + timeout'ta önce karşılaştırma)
                     if rx_word_valid = '1' then
                         if v_cnt > 0 then
                             v_exp := fifo_word(v_rd);

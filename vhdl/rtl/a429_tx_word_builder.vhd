@@ -8,7 +8,7 @@
 --   a429_tx_core içindeki MUX 1'in (builder_en = '1') kaynağıdır.
 --
 -- Gereksinimler:
---   REQ-1 : Çıkış Word yerleşimi DESIGN.md ve a429_rx_decoder ile birebir
+--   REQ-1 : Çıkış Word yerleşimi vhdl/doc/DESIGN.md ve a429_rx_decoder ile birebir
 --           uyumlu olmalıdır:
 --             word_out[7:0]   = Label (bit 7 = Label MSB, hatta ilk çıkan bit)
 --             word_out[9:8]   = SDI

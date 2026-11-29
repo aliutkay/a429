@@ -6,7 +6,7 @@ bağlı RX'leri karşılaştırır; HS / LS, art arda gönderim, gap ölçümü,
 hata tespiti (hız uyuşmazlığı, parity, gap ihlali) senaryolarını otomatik koşar.
 
 Zaman: kartta gerçek bekleme (time.sleep), RTL eş-simülasyonunda (a429.cosim) ``bus.advance_us``.
-Beklentiler RTL davranışından alınmıştır (DESIGN.md / vhdl/rtl), ``tests/test_selftest.py`` RTL'e karşı koşar.
+Beklentiler RTL davranışından alınmıştır (vhdl/doc/DESIGN.md / vhdl/rtl), ``tests/test_selftest.py`` RTL'e karşı koşar.
 """
 from __future__ import annotations
 

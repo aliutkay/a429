@@ -8,13 +8,13 @@
 --   dönüşüm fonksiyonlarını tanımlar.
 --
 -- Gereksinimler:
---   REQ-1 : Config seçim kodları DESIGN.md ile birebir uyumlu olmalıdır:
+--   REQ-1 : Config seçim kodları vhdl/doc/DESIGN.md ile birebir uyumlu olmalıdır:
 --             "00" = High Speed Preset (100 kbps)
 --             "01" = Low Speed Preset (12.5 kbps)
 --             "10" = Custom (CUST_* register değerleri)
 --   REQ-2 : Parity mod kodları: "00" kapalı, "01" Odd, "10" Even.
 --   REQ-3 : 12 bitlik hata kodu bit indeksleri (C_ERR_BUS_FAULT=0 ..
---           C_ERR_LABEL_FILTERED=11) DESIGN.md §9 ve Python a429/decode.py
+--           C_ERR_LABEL_FILTERED=11) vhdl/doc/DESIGN.md §3 ve Python a429/decode.py
 --           ERR_NAMES listesi ile birebir örtüşmelidir.
 --   REQ-4 : t_rx_reg_in/out ve t_tx_reg_in/out record'ları AXIL Studio'nun
 --           ürettiği arinc429_axil.v portlarını temiz şekilde gruplamalıdır.
@@ -35,7 +35,7 @@ package a429_pkg is
     constant C_PAR_ODD  : std_logic_vector(1 downto 0) := "01";
     constant C_PAR_EVEN : std_logic_vector(1 downto 0) := "10";
 
-    -- Hata kodu bitmask indeksleri (DESIGN.md §9 & a429/decode.py ERR_NAMES)
+    -- Hata kodu bitmask indeksleri (vhdl/doc/DESIGN.md §3 & a429/decode.py ERR_NAMES)
     constant C_ERR_BUS_FAULT       : natural := 0;
     constant C_ERR_NOISE_VIOLATION : natural := 1;
     constant C_ERR_GAP_VIOLATION   : natural := 2;

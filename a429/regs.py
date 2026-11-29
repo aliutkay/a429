@@ -1,6 +1,6 @@
 """AXIL Studio IP register haritası çözümleyicisi (arinc429_ip).
 
-Register ve alan adları DESIGN.md sözleşmesine göre sabit tanımlıdır; offset ve bit alanları
+Register ve alan adları a429/ipmap.py (tek kaynak) ile sabit tanımlıdır; offset ve bit alanları
 AXIL Studio'nun gönderdiği client.ip["registers"] listesinden adla bulunur.
 
 Mantıksal adlar: uygulama TX_LABEL, RX0_CUST_MIN_PULSE gibi adlarla çalışır. IP 2.x'te bunlar
@@ -27,7 +27,7 @@ def channel_label(ch: str) -> str:
     return "TX BIT" if ch == "TB" else ch
 
 
-# RX Config hesap değişkenleri → kanal register sonekleri (DESIGN.md §7.1)
+# RX Config hesap değişkenleri → kanal register sonekleri (a429/ipmap.py)
 # (görünen ad, register soneki, model.py cvars anahtarı, bit genişliği)
 RX_CONFIG_SPECS = [
     ("Glitch Filter Size", "CUST_GLITCH_FILTER_SIZE", "glitch_filter_size", 16),
@@ -40,7 +40,7 @@ RX_CONFIG_SPECS = [
     ("Max Gap Glitch Error", "CUST_MAX_GAP_ERR", "max_gap_glitch_error", 16),
 ]
 
-# TX register görünen adları (DESIGN.md §6.1)
+# TX register görünen adları (a429/ipmap.py, vhdl/doc/DESIGN.md §4)
 TX_REG_NAMES = {
     "TX_TRANSMITTER_EN": "Word Transmitter enable",
     "TX_MSG_SCHED_EN": "Message Scheduler modu",
@@ -110,7 +110,7 @@ RX_READ_REQUIRED = [
 
 GLOBAL_READ_REQUIRED = ["TS_LSB", "TS_MSB"]
 
-# Register haritasında bit alanları tek tek tanımlanmamışsa DESIGN.md varsayılan bit konumları
+# Register haritasında bit alanları tek tek tanımlanmamışsa a429/ipmap.py varsayılan bit konumları
 DEFAULT_FIELDS: dict[str, dict[str, tuple[int, int, str]]] = {
     "CTRL": {"ENABLE": (0, 1, "RW"), "FREEZE": (1, 1, "RW"), "CLEAR": (2, 1, "PULSE")},
     "STATUS": {"FROZEN": (4, 1, "RO"), "WORD_WRAP": (5, 1, "RO"), "ERR_WRAP": (6, 1, "RO"), "ACT_CFG": (8, 2, "RO")},
@@ -293,7 +293,7 @@ class RegMap:
         alias = {"BIT": "BIT_IDX", "WORD": "WORD_IDX", "ALL": "RST_ALL"}.get(field_name)
         if r is not None and alias in r.fields:
             return r.fields[alias]
-        # DESIGN.md varsayılan bit konumları (alanlar Studio'da ayrı girilmemişse)
+        # a429/ipmap.py varsayılan bit konumları (alanlar Studio'da ayrı girilmemişse)
         if reg_name == "SOFT_RESET":
             m = re.fullmatch(r"RX(\d+)", field_name)
             if m:

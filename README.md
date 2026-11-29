@@ -35,7 +35,8 @@ okumaları inceleme) çalışır.
   ```bash
   python main.py --sim
   ```
-- Gerçek RTL eş-simülasyonuyla (TX → RX0 loopback; `ghdl` + `verilator` ya da `iverilog` gerekli):
+- Gerçek RTL eş-simülasyonuyla (TX → RX0 loopback; `ghdl` + `verilator` ya da `iverilog` gerekli;
+  Linux / macOS ve Windows'ta çalışır, araç kurulumu: [`vhdl/doc/DESIGN.md` §9](vhdl/doc/DESIGN.md#9-doğrulama)):
   ```bash
   python main.py --cosim
   ```
@@ -114,6 +115,7 @@ alınır. Test sonunda kart High Speed preset, Word Transmitter ve açık logger
 **Kart olmadan (RTL eş-simülasyonu):** `python main.py --cosim` uygulamayı gerçek RTL'e (GHDL synth + Verilator,
 yoksa Icarus) bağlar; TX RTL içinde RX0'a ve TX BIT'e loopback bağlıdır, Test menüsü RTL'e karşı koşar
 (`tests/test_selftest.py` aynı testleri RTL'de çalıştırır ve A/B ters / ters alıcı / kopuk hat tanılarını doğrular).
+Simülatörle iletişim Linux / macOS'ta isimli FIFO, Windows'ta simülatörün stdin / stdout'u üzerinden yapılır.
 `--sim` (dahili simülatör) ARINC hattını modellemediği için Test menüsü orada kapalıdır.
 
 ## Register Haritası (`arinc429_ip`, IP 2.1.0)
@@ -154,6 +156,26 @@ Uygulama içte eski **mantıksal adları** (`TX_LABEL`, `RX0_CUST_MIN_PULSE`, `T
 `RegMap.resolve` bunları gruplanmış register'daki alana (IP 2.x) ya da aynı adlı register'a (IP 1.x) çözer.
 Yazmalar register bazında birleştirilir ve register'ın diğer alanları korunur. Config tablolarında Studio'daki
 fiziksel ad (`RX0_CUST_PULSE.MIN @ 0x4040[15:0]`) gösterilir. Eksik register varsa ilgili düğme devre dışı kalır.
+
+## ARINC 429 IP (HDL)
+
+IP'nin tasarım dokümanı (mimari, veri formatları, reset yapısı, üreticiden bağımsız kullanım, kaynak kullanımı ve
+doğrulama): [`vhdl/doc/DESIGN.md`](vhdl/doc/DESIGN.md).
+
+- **Yapılandırma:** üst modül `vhdl/rtl/arinc429_ip.vhd`, `vhdl/scripts/gen_axil_spec.py` ile üretilir. Sistem saati
+  (`--clk-hz`, HS/LS preset'leri buna göre hesaplanır), kanal sayısı, RAM derinlikleri, Bit Diagnostic ve RAM stili
+  (`--ram-style`) bu komutla seçilir:
+  ```bash
+  python vhdl/scripts/gen_axil_spec.py --clk-hz 50000000 --word-depth 64 --err-depth 64 --axil-studio ../axil-studio
+  ```
+- **Hedef araçlar:** üreticiden bağımsız VHDL-93/2008; Intel Quartus, Microchip Libero ve AMD Vivado attribute'ları
+  birlikte bulunur.
+- **Doğrulama:**
+  ```bash
+  bash vhdl/scripts/run_tests.sh     # GHDL (VHDL-93 + VHDL-2008) + Icarus Verilog
+  bash vhdl/scripts/run_formal.sh    # 13 formal ispat (GHDL synth + Yosys)
+  pytest tests                       # uygulama + RTL eş-simülasyon testleri
+  ```
 
 ## IP Durumu
 

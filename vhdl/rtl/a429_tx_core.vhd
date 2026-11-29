@@ -4,7 +4,7 @@
 --
 -- Amaç:
 --   ARINC 429 verici çekirdeği. Üç bağımsız alt bloğu (a429_tx_word_builder,
---   a429_tx_scheduler, a429_tx_transmitter) DESIGN.md §6.3'teki 3 MUX mimarisi
+--   a429_tx_scheduler, a429_tx_transmitter) vhdl/doc/DESIGN.md §4'teki 3 MUX mimarisi
 --   ile birleştirir:
 --
 --     [Label/SDI/Data/SSM/Parity] -> u_builder ─┐

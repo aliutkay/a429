@@ -16,7 +16,7 @@ ERR_NAMES = [
 class DecodeSettings:
     parity_odd: bool = True
     ts_tol: float = 0.01                 # timestamp tutarlılık toleransı (oran)
-    ts_at_word_end: bool = False         # DESIGN.md: timestamp word başında (word_start) alınır
+    ts_at_word_end: bool = False         # vhdl/doc/DESIGN.md §3: timestamp word başında (word_start) alınır
     label_fmt: str = "oct"               # dalga formu alan formatları
     sdi_fmt: str = "dec"
     data_fmt: str = "hex"
