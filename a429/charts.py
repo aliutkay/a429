@@ -305,10 +305,11 @@ def draw_tx_examples(fig, tx_res, mhz, unit, pattern, only=None):
         for k, b in enumerate(pattern):
             t0 = k * Bt
             lv = A if b else -A
-            r0 = max(t0, t0 - Tr / 2.0) if k > 0 else t0
-            r1 = min(t0 + P, t0 + Tr / 2.0)
-            f0 = max(r1, t0 + P - Tf / 2.0)
-            f1 = min((k + 1) * Bt, t0 + P + Tf / 2.0)
+            # Pulse / Bit, geçişlerin %10 noktaları arasında (HI-8597 Figure 2)
+            r0 = max(t0 - 0.1 * Tr, (k * Bt - 0.1 * Tr) if k > 0 else t0)
+            r1 = min(t0 + P - 0.1 * Tf, t0 + 0.9 * Tr)
+            f0 = max(r1, t0 + P - 0.1 * Tf)
+            f1 = min((k + 1) * Bt - 0.1 * Tr, t0 + P + 0.9 * Tf)
             if k == 0:
                 xs.append(t0); ys.append(0.0)
             xs += [r0, r1, f0, f1, (k + 1) * Bt]
@@ -339,11 +340,11 @@ def draw_tx_single(fig, tx_res, mhz, unit, case):
     col = CASE_COL[case]
     T = lambda us: conv(us * mhz, unit, mhz)
     fp, fb = T(d["fpga_p"]), T(d["fpga_b"])
-    ton, toff = T(d["ton_50"]), T(d["toff_50"])
+    ton, toff = T(d["ton_10"]), T(d["toff_10"])       # %10 noktaları (HI-8597 Figure 2)
     Tr, Tf, A = T(d["Tr"]), T(d["Tf"]), d["vdiff"]
     lp = toff - ton
-    r0, r1 = max(0.0, ton - Tr / 2.0), ton + Tr / 2.0
-    f0, f1 = max(r1, toff - Tf / 2.0), toff + Tf / 2.0
+    r0, r1 = max(0.0, ton - 0.1 * Tr), max(0.0, ton - 0.1 * Tr) + Tr
+    f0 = max(r1, toff - 0.1 * Tf); f1 = f0 + Tf
     tend = max(fb, f1 * 1.05)
 
     bx, ax = fig.subplots(2, 1, sharex=True, gridspec_kw={"height_ratios": [2, 3]})
@@ -360,15 +361,17 @@ def draw_tx_single(fig, tx_res, mhz, unit, case):
 
     # Alt: Line Driver ARINC 429 çıkışı
     ax.plot([0, r0, r1, f0, f1, tend], [0, 0, A, A, 0, 0], color=col, lw=1.8)
-    ax.axhline(A / 2.0, color="#FFFF00", ls=":", lw=0.9)
-    ax.plot([ton, toff], [A / 2.0, A / 2.0], "o", color="#FFFF00", ms=5)
+    ax.axhline(0.1 * A, color="#FFFF00", ls=":", lw=0.9)
+    ax.axhline(0.9 * A, color="#FF9900", ls=":", lw=0.9)
+    ax.plot([ton], [0.1 * A], "o", color="#FFFF00", ms=5)
+    ax.plot([toff], [0.9 * A], "o", color="#FF9900", ms=5)
     for x in (r0, r1, f0, f1):
         _vline(ax, x, -2.0, A + 2.5, _fmt(x, unit))
     _vline(ax, ton, -2.0, A + 2.5, None, "#FFFF00", ":", "#FFFF00")
     _vline(ax, toff, -2.0, A + 2.5, None, "#FF9900", ":", "#FF9900")
     _arrow(ax, 0, ton, A * 0.28, f"tPLH = {_fmt(ton, unit)}", "#FFFF00", above=True, fs=8)
     _arrow(ax, fp, toff, A * 0.28, f"tPHL = {_fmt(toff - fp, unit)}", "#FF9900", above=True, fs=8)
-    _arrow(ax, ton, toff, A * 0.56, f"Hatta Pulse = {_fmt(lp, unit)}", "#FFFFFF", above=True, fs=9)
+    _arrow(ax, ton, toff, A * 0.56, f"Hatta Pulse (%10 → %10) = {_fmt(lp, unit)}", "#FFFFFF", above=True, fs=9)
     _arrow(ax, r0 + 0.1 * Tr, r0 + 0.9 * Tr, A + 1.2, f"tr = {_fmt(T(d['tr_10_90']), unit)}", "#C8C8C8", above=True, fs=8)
     _arrow(ax, f0 + 0.1 * Tf, f0 + 0.9 * Tf, A + 1.2, f"tf = {_fmt(T(d['tf_10_90']), unit)}", "#C8C8C8", above=True, fs=8)
     if f0 > r1:

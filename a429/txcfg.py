@@ -91,15 +91,19 @@ def compute_tx(ci, override: str = "Kapalı", rm: RegMap | None = None) -> dict:
         line_bit[1] - line_pulse[1],
         line_bit[2] - line_pulse[0],
     )
+    # Süreler geçişlerin %10 noktaları arasında ölçülür (HI-8597 Figure 2: t_plhx / t_phlx
+    # giriş kenarından VDIFF'in %10 noktasına). Tam rampa T = t(10→90) / 0.8; rampa %10
+    # noktasından 0.1·T önce başlar, 0.9·T sonra biter.
+    #   Pulse düz bölgesi = Pulse − 0.9·Tr − 0.1·Tf ;  Null düz bölgesi = Null − 0.9·Tf − 0.1·Tr
     flat_top = (
-        line_pulse[0] - (Tr[2] + Tf[2]) / 2.0,
-        line_pulse[1] - (Tr[1] + Tf[1]) / 2.0,
-        line_pulse[2] - (Tr[0] + Tf[0]) / 2.0,
+        line_pulse[0] - (0.9 * Tr[2] + 0.1 * Tf[2]),
+        line_pulse[1] - (0.9 * Tr[1] + 0.1 * Tf[1]),
+        line_pulse[2] - (0.9 * Tr[0] + 0.1 * Tf[0]),
     )
     flat_null = (
-        line_null[0] - (Tr[2] + Tf[2]) / 2.0,
-        line_null[1] - (Tr[1] + Tf[1]) / 2.0,
-        line_null[2] - (Tr[0] + Tf[0]) / 2.0,
+        line_null[0] - (0.9 * Tf[2] + 0.1 * Tr[2]),
+        line_null[1] - (0.9 * Tf[1] + 0.1 * Tr[1]),
+        line_null[2] - (0.9 * Tf[0] + 0.1 * Tr[0]),
     )
     rate_act = (1000.0 / line_bit[2], 1000.0 / line_bit[1], 1000.0 / line_bit[0])
     rate_dev = max(abs(rate_act[0] - p.rate_nom), abs(rate_act[2] - p.rate_nom)) / p.rate_nom
@@ -131,15 +135,20 @@ def compute_tx(ci, override: str = "Kapalı", rm: RegMap | None = None) -> dict:
         eidx = 2 - idx
         tr_c = Tr[eidx]
         tf_c = Tf[eidx]
-        tp_on_raw = (drv.tplh[eidx] / 1000.0) if idx != 1 else (drv.tplh[1] / 1000.0)
-        # Çıkış rampası FPGA kenarından önce başlayamaz (etkin %50 gecikmesi ≥ Tr / 2)
-        ton_50 = max(tp_on_raw, tr_c / 2.0)
-        toff_50 = ton_50 + line_pulse[idx]
+        tp_on_raw = drv.tplh[eidx] / 1000.0
+        # HI-8597 Figure 2: t_plhx, TX1IN kenarından VDIFF'in %10 noktasına ölçülür.
+        # Rampa giriş kenarından önce başlayamaz → etkin %10 gecikmesi ≥ 0.1·Tr (Tr: tam rampa).
+        ton_10 = max(tp_on_raw, 0.1 * tr_c)
+        toff_10 = ton_10 + line_pulse[idx]          # düşen kenarın %10 noktası (seviyenin %90'ı)
+        ton_50 = ton_10 + 0.4 * tr_c                # bilgi: %50 geçiş anları
+        toff_50 = toff_10 + 0.4 * tf_c
         single[cname] = dict(
             vcc=vcc_fpga,
             vdiff=drv.vdiff[idx],
             fpga_p=fpga_pulse[idx],
             fpga_b=fpga_bit[idx],
+            ton_10=ton_10,
+            toff_10=toff_10,
             ton_50=ton_50,
             toff_50=toff_50,
             Tr=tr_c,

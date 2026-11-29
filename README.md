@@ -196,3 +196,7 @@ RX kartında da logger kapalıyken veya hat sorunu varken belirgin bir uyarı ş
 - `.a429cfg`: Config, okuma ve çözümleme ayarları (JSON).
 - `.a429read`: Tek bir okuma oturumu (JSON).
 - Bağlıyken çalışma ayarları ayrıca AXIL Studio projesinde (`set_settings`) saklanır.
+
+## Elektriksel hesap dokümanı
+
+`docs/elektriksel_hesaplar/ARINC429_Elektriksel_Hesaplar.md`: RX/TX ARINC 429 zamanlama hesaplarının kaynaklı (HI-8591, HI-8597, ARINC 429) adım adım açıklaması. Şekilleri ve sayısal tabloları `py tools/elec_doc/gen_figures.py` uygulamanın hesap motorundan yeniden üretir.
