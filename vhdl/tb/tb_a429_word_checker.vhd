@@ -25,13 +25,17 @@ architecture sim of tb_a429_word_checker is
     signal c_data, ok_cnt, err_cnt : std_logic_vector(31 downto 0);
     signal flev   : std_logic_vector(3 downto 0);
     signal errors : natural := 0;
+    -- DUT tek senkron reset girişine sahip: kanal seviyesindeki gibi
+    -- soft_rst burada rst_n ile birleştirilir.
+    signal dut_rst_n : std_logic;
 begin
+    dut_rst_n <= rst_n and not soft_rst;
     clk <= not clk after T_CLK / 2 when not sim_done else '0';
 
     dut : entity work.a429_word_checker
         generic map (G_FIFO_DEPTH => 4)
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => soft_rst,
+            clk => clk, rst_n => dut_rst_n,
             chk_en => chk_en, chk_clear => chk_clear, chk_timeout => chk_timeout, chk_route_ok => '1',
             ts_now => ts_now, tx_word_start => tx_ws, tx_word_tx => tx_w,
             rx_word_data => rx_w, rx_word_valid => rx_wv, rx_err_any => rx_err,

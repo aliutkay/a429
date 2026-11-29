@@ -80,7 +80,7 @@ begin
     -- ======================= TX =======================
     u_tx : entity work.a429_tx_core
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => '0', act_cfg => tx_cfg,
+            clk => clk, rst_n => rst_n, act_cfg => tx_cfg,
             transmitter_en => tx_en, msg_sched_en => msg_sched_en, builder_en => '0',
             label_val => (others => '0'), sdi => "00", data => (others => '0'), ssm => "00", parity_type => '1',
             sched_en => sched_en, initial_delay => init_dly, inter_word_gap => iw_gap,
@@ -123,7 +123,7 @@ begin
 
     u_rx : entity work.a429_rx_core
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => '0', pin_high => pin_high, pin_low => pin_low,
+            clk => clk, rst_n => rst_n, pin_high => pin_high, pin_low => pin_low,
             cfg_glitch_size => cfg_gs, cfg_min_pulse => cfg_minp, cfg_max_pulse => cfg_maxp,
             cfg_min_bit => cfg_minb, cfg_max_bit => cfg_maxb,
             cfg_max_pulse_err => cfg_err, cfg_max_null_err => cfg_err, cfg_max_gap_err => cfg_err,

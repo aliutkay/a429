@@ -23,12 +23,16 @@ architecture sim of tb_a429_tx_scheduler is
     signal busy_cnt : natural := 0;
     signal trig_cnt : natural := 0;
     signal errors   : natural := 0;
+    -- DUT tek senkron reset girişine sahip: kanal seviyesindeki gibi
+    -- soft_rst burada rst_n ile birleştirilir.
+    signal dut_rst_n : std_logic;
 begin
+    dut_rst_n <= rst_n and not soft_rst;
     clk <= not clk after T_CLK / 2 when not sim_done else '0';
 
     dut : entity work.a429_tx_scheduler
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => soft_rst,
+            clk => clk, rst_n => dut_rst_n,
             enable => en, tx_busy => tx_busy,
             initial_delay => init_dly, inter_word_gap => iw_gap, sched_count => s_count,
             sched_trig => trig, sched_active => act, sched_done => done

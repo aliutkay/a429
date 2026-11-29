@@ -50,13 +50,17 @@ architecture sim of tb_a429_rx_decoder is
     begin
         if k < 8 then return w(7 - k); else return w(k); end if;
     end function;
+    -- DUT tek senkron reset girişine sahip: kanal seviyesindeki gibi
+    -- soft_rst burada rst_n ile birleştirilir.
+    signal dut_rst_n : std_logic;
 begin
+    dut_rst_n <= rst_n and not soft_rst;
     clk <= not clk after T_CLK / 2 when not sim_done else '0';
 
     dut : entity work.a429_rx_decoder
         generic map (G_DUR_W => 16, G_GAP_W => 32, G_CNT_W => 16)
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => soft_rst,
+            clk => clk, rst_n => dut_rst_n,
             cfg_min_pulse => u16(C_MIN_P), cfg_max_pulse => u16(C_MAX_P),
             cfg_min_bit => u16(C_MIN_B), cfg_max_bit => u16(C_MAX_B),
             cfg_max_pulse_err => u16(2), cfg_max_null_err => u16(2), cfg_max_gap_err => u16(2),

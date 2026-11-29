@@ -21,9 +21,16 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use work.a429_pkg.all;
+use work.a429_presets_pkg.all;
 
 entity arinc429_core is
     generic (
+        -- HS / LS preset'leri (clk). Varsayılanlar 50 MHz içindir; arinc429_ip.vhd
+        -- (gen_axil_spec.py --clk-hz) sistem saatine göre hesaplanmış değerleri verir.
+        G_RX_PRESET_HS       : t_rx_cfg := C_RX_PRESET_HS;
+        G_RX_PRESET_LS       : t_rx_cfg := C_RX_PRESET_LS;
+        G_TX_PRESET_HS       : t_tx_cfg := C_TX_PRESET_HS;
+        G_TX_PRESET_LS       : t_tx_cfg := C_TX_PRESET_LS;
         G_NUM_RX             : natural  := 2;
         G_TX_EN              : boolean  := true;
         G_TXBIT_EN           : boolean  := true;
@@ -32,7 +39,8 @@ entity arinc429_core is
         G_ERR_DEPTH_LOG2     : positive := 8;
         G_BITDIAG_WORDS_LOG2 : positive := 3;
         G_BITDIAG_EN         : boolean  := true;
-        G_CHK_FIFO_DEPTH     : positive := 4
+        G_CHK_FIFO_DEPTH     : positive := 4;
+        G_RAM_STYLE          : string   := "auto"   -- log RAM'leri: ram_style / ramstyle / syn_ramstyle
     );
     port (
         clk           : in  std_logic;
@@ -74,12 +82,16 @@ entity arinc429_core is
 end entity arinc429_core;
 
 architecture rtl of arinc429_core is
-    signal rst_n_sync    : std_logic;
+    signal rst_n_async   : std_logic;   -- a429_rst_sync çıkışı (asenkron assert)
+    signal rst_n_sync    : std_logic;   -- tüm bloklara dağıtılan senkron reset
+    signal ts_rst_n      : std_logic;
+    signal tx_high_i     : std_logic;
+    signal tx_low_i      : std_logic;   -- timestamp reseti (rst_n_sync AND NOT rst_all)
     signal ts_now        : std_logic_vector(63 downto 0);
 
-    signal tx_word_start : std_logic := '0';
-    signal tx_word_done  : std_logic := '0';
-    signal tx_word_tx    : std_logic_vector(31 downto 0) := (others => '0');
+    signal tx_word_start : std_logic;
+    signal tx_word_done  : std_logic;
+    signal tx_word_tx    : std_logic_vector(31 downto 0);
 
     signal soft_rst_tx   : std_logic;
     signal soft_rst_tb   : std_logic;
@@ -89,14 +101,32 @@ begin
         port map (
             clk        => clk,
             rst_n      => rst_n,
-            rst_n_sync => rst_n_sync
+            rst_n_sync => rst_n_async
         );
+
+    -- Reset dağıtım register'ı (reset almaz): tüm bloklar rst_n'i SENKRON reset
+    -- olarak kullanır. Senkronizörün asenkron-assert çıkışı doğrudan mantığa
+    -- (ör. RAM yazma izni) gitmez; reset bir clk gecikmeyle, tamamen senkron
+    -- olarak assert / deassert edilir (tüm sentez araçlarında zamanlanabilir yol).
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            rst_n_sync <= rst_n_async;
+        end if;
+    end process;
+
+    -- Timestamp reseti: donanım reseti veya SOFT_RESET.RST_ALL (register'lı)
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            ts_rst_n <= rst_n_sync and not rst_all;
+        end if;
+    end process;
 
     u_ts : entity work.a429_timestamp
         port map (
             clk       => clk,
-            rst_n     => rst_n_sync,
-            soft_rst  => rst_all,
+            rst_n     => ts_rst_n,
             ts_en     => ts_en,
             ts_clr    => ts_clr,
             ts_lsb_rd => ts_lsb_rd,
@@ -105,20 +135,27 @@ begin
             ts_msb    => ts_msb
         );
 
+    -- Hat çıkışları: rst_n_async (senkronizörün asenkron-assert çıkışı, bir FF
+    -- çıkışı olduğundan glitch'siz) ile maskelenir. Reset assert edildiği anda,
+    -- saat çalışmasa bile line driver girişleri '00' (NULL / hat boşta) olur.
+    tx_high <= tx_high_i and rst_n_async;
+    tx_low  <= tx_low_i  and rst_n_async;
+
     soft_rst_tx <= rst_all or rst_tx;
     soft_rst_tb <= rst_all or rst_txbit;
 
     -- TX kanalı
     gen_tx : if G_TX_EN generate
         u_tx : entity work.a429_tx_channel
+            generic map (G_PRESET_HS => G_TX_PRESET_HS, G_PRESET_LS => G_TX_PRESET_LS)
             port map (
                 clk           => clk,
                 rst_n         => rst_n_sync,
                 soft_rst      => soft_rst_tx,
                 reg_in        => tx_reg_in,
                 reg_out       => tx_reg_out,
-                tx_high       => tx_high,
-                tx_low        => tx_low,
+                tx_high       => tx_high_i,
+                tx_low        => tx_low_i,
                 tx_slp        => tx_slp,
                 tx_word_start => tx_word_start,
                 tx_word_done  => tx_word_done,
@@ -127,8 +164,8 @@ begin
     end generate;
 
     gen_no_tx : if not G_TX_EN generate
-        tx_high <= '0';
-        tx_low  <= '0';
+        tx_high_i <= '0';
+        tx_low_i  <= '0';
         tx_slp  <= '0';
         tx_reg_out <= (
             act          => C_TX_CFG_ZERO,
@@ -138,19 +175,25 @@ begin
             act_cfg      => C_CFG_HS,
             word_cnt     => (others => '0')
         );
+        tx_word_start <= '0';
+        tx_word_done  <= '0';
+        tx_word_tx    <= (others => '0');
     end generate;
 
     -- TX BIT kanalı (checker'lı RX kanalı)
     gen_tb : if G_TX_EN and G_TXBIT_EN generate
         u_tb : entity work.a429_rx_channel
             generic map (
+                G_PRESET_HS          => G_RX_PRESET_HS,
+                G_PRESET_LS          => G_RX_PRESET_LS,
                 G_SYNC_STAGES        => G_SYNC_STAGES,
                 G_WORD_DEPTH_LOG2    => G_WORD_DEPTH_LOG2,
                 G_ERR_DEPTH_LOG2     => G_ERR_DEPTH_LOG2,
                 G_BITDIAG_WORDS_LOG2 => G_BITDIAG_WORDS_LOG2,
                 G_BITDIAG_EN         => G_BITDIAG_EN,
                 G_HAS_CHECKER        => true,
-                G_CHK_FIFO_DEPTH     => G_CHK_FIFO_DEPTH
+                G_CHK_FIFO_DEPTH     => G_CHK_FIFO_DEPTH,
+                G_RAM_STYLE          => G_RAM_STYLE
             )
             port map (
                 clk           => clk,
@@ -210,13 +253,16 @@ begin
 
         u_rx : entity work.a429_rx_channel
             generic map (
+                G_PRESET_HS          => G_RX_PRESET_HS,
+                G_PRESET_LS          => G_RX_PRESET_LS,
                 G_SYNC_STAGES        => G_SYNC_STAGES,
                 G_WORD_DEPTH_LOG2    => G_WORD_DEPTH_LOG2,
                 G_ERR_DEPTH_LOG2     => G_ERR_DEPTH_LOG2,
                 G_BITDIAG_WORDS_LOG2 => G_BITDIAG_WORDS_LOG2,
                 G_BITDIAG_EN         => G_BITDIAG_EN,
                 G_HAS_CHECKER        => false,
-                G_CHK_FIFO_DEPTH     => G_CHK_FIFO_DEPTH
+                G_CHK_FIFO_DEPTH     => G_CHK_FIFO_DEPTH,
+                G_RAM_STYLE          => G_RAM_STYLE
             )
             port map (
                 clk           => clk,

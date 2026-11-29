@@ -23,12 +23,16 @@ architecture sim of tb_a429_timestamp is
     signal ts_lsb    : std_logic_vector(31 downto 0);
     signal ts_msb    : std_logic_vector(31 downto 0);
     signal errors    : natural := 0;
+    -- DUT tek senkron reset girişine sahip: kanal seviyesindeki gibi
+    -- soft_rst burada rst_n ile birleştirilir.
+    signal dut_rst_n : std_logic;
 begin
+    dut_rst_n <= rst_n and not soft_rst;
     clk <= not clk after T_CLK / 2 when not sim_done else '0';
 
     dut : entity work.a429_timestamp
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => soft_rst,
+            clk => clk, rst_n => dut_rst_n,
             ts_en => ts_en, ts_clr => ts_clr, ts_lsb_rd => ts_lsb_rd,
             ts_now => ts_now, ts_lsb => ts_lsb, ts_msb => ts_msb
         );

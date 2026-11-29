@@ -15,8 +15,7 @@ module fv_a429_rx_cfg_sel (
 
     a429_rx_cfg_sel dut (
         .clk                            (clk),
-        .rst_n                          (rst_n),
-        .soft_rst                       (soft_rst),
+        .rst_n                          (rst_n & ~soft_rst),   // DUT tek senkron reset girişi
         .cfg_sel                        (cfg_sel),
         .cfg_apply                      (cfg_apply),
         .\cust_cfg[glitch_filter_size]  (cust_cfg[129:114]),

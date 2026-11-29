@@ -17,8 +17,7 @@ module fv_a429_tx_scheduler (
 
     a429_tx_scheduler dut (
         .clk            (clk),
-        .rst_n          (rst_n),
-        .soft_rst       (soft_rst),
+        .rst_n          (rst_n & ~soft_rst),   // DUT tek senkron reset girişi
         .enable         (enable),
         .tx_busy        (tx_busy),
         .initial_delay  (initial_delay),

@@ -11,10 +11,11 @@
 --           Varsayılan 4 kademe ile yüksek MTBF sağlanır.
 --   REQ-2 : Her bit bağımsız G_STAGES kademeli FF zincirinden geçer; toplam
 --           sabit yayılım gecikmesi tam G_STAGES clock'tur.
---   REQ-3 : Asenkron rst_n = '0' anında tüm kademeler G_RST_VALUE (ARINC NULL
---           için '0') değerine sıfırlanır.
---   REQ-4 : Sentez araçlarının FF'leri yakın yerleştirmesi için sync_ff üzerine
---           ASYNC_REG = "TRUE" özniteliği uygulanır.
+--   REQ-3 : rst_n = '0' (senkron kanal reseti) iken her clk'de tüm kademeler
+--           G_RST_VALUE (ARINC NULL için '0') değerine sıfırlanır.
+--   REQ-4 : sync_ff üzerine Vivado (ASYNC_REG), Quartus (altera_attribute
+--           SYNCHRONIZER_IDENTIFICATION, preserve) ve Synplify/Libero
+--           (syn_preserve) senkronizör attribute'ları birlikte uygulanır.
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -38,24 +39,38 @@ architecture rtl of a429_cdc_sync is
     type t_sync_chain is array (0 to G_STAGES - 1) of std_logic_vector(G_WIDTH - 1 downto 0);
     signal sync_ff : t_sync_chain;
 
-    -- Xilinx: senkronizasyon FF'lerini yan yana yerleştir, metastabilite analizi yap
-    attribute ASYNC_REG : string;
-    attribute ASYNC_REG of sync_ff : signal is "TRUE";
+    -- Senkronizör FF'leri: araç başına attribute (bilinmeyenler diğer araçlarca yok sayılır)
+    --   ASYNC_REG       (AMD Vivado)        : yan yana yerleşim, SRL'e dönüşmez, MTBF analizi
+    --   altera_attribute (Intel Quartus)    : senkronizör zinciri olarak tanı (metastabilite raporu)
+    --   preserve        (Intel Quartus)     : FF'leri birleştirme / silme
+    --   syn_preserve    (Synplify / Libero) : FF'leri birleştirme / silme
+    attribute ASYNC_REG        : string;
+    attribute altera_attribute : string;
+    attribute preserve         : boolean;
+    attribute syn_preserve     : boolean;
+    attribute ASYNC_REG        of sync_ff : signal is "TRUE";
+    attribute altera_attribute of sync_ff : signal is "-name SYNCHRONIZER_IDENTIFICATION FORCED";
+    attribute preserve         of sync_ff : signal is true;
+    attribute syn_preserve     of sync_ff : signal is true;
 
 begin
 
     assert G_STAGES >= 2
         report "a429_cdc_sync: G_STAGES en az 2 olmalı" severity failure;
 
-    process (clk, rst_n)
+    -- Senkron reset (rst_n senkronize edilmiş reset'tir): reset süresince çıkış
+    -- G_RST_VALUE'da tutulur.
+    process (clk)
     begin
-        if rst_n = '0' then
-            sync_ff <= (others => (others => G_RST_VALUE));
-        elsif rising_edge(clk) then
-            sync_ff(0) <= async_in;
-            for i in 1 to G_STAGES - 1 loop
-                sync_ff(i) <= sync_ff(i - 1);
-            end loop;
+        if rising_edge(clk) then
+            if rst_n = '0' then
+                sync_ff <= (others => (others => G_RST_VALUE));
+            else
+                sync_ff(0) <= async_in;
+                for i in 1 to G_STAGES - 1 loop
+                    sync_ff(i) <= sync_ff(i - 1);
+                end loop;
+            end if;
         end if;
     end process;
 

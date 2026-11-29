@@ -20,8 +20,8 @@
 --   REQ-6 : chk_timeout /= 0 ve (ts_now - fifo_ts) >= chk_timeout ise
 --           chk_no_echo = '1' (chk_data = beklenen Word) üretilip baş düşürülür.
 --           Aynı clk'de rx_word_valid gelmişse önce karşılaştırma yapılır.
---   REQ-7 : chk_clear = '1' FIFO ve fifo_ovf'yi temizler; soft_rst = '1'
---           ek olarak chk_ok_cnt ve chk_err_cnt sayaçlarını da sıfırlar.
+--   REQ-7 : chk_clear = '1' FIFO ve fifo_ovf'yi temizler; rst_n = '0' (kanal
+--           soft reset'i dahil) ek olarak chk_ok_cnt ve chk_err_cnt'yi sıfırlar.
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -34,7 +34,6 @@ entity a429_word_checker is
     port (
         clk            : in  std_logic;
         rst_n          : in  std_logic;
-        soft_rst       : in  std_logic;
 
         chk_en         : in  std_logic;
         chk_clear      : in  std_logic;
@@ -82,7 +81,9 @@ architecture rtl of a429_word_checker is
     signal r_err_cnt : unsigned(31 downto 0);
 begin
 
-    process (clk, rst_n)
+    -- Senkron reset (rst_n: kanal reseti, soft reset dahil). fifo_word / fifo_ts veri dizileri reset almaz: geçerlilikleri
+    -- count / rd_ptr ile belirlenir (reset yükü ve dağıtık RAM çıkarımı için).
+    process (clk)
         variable v_wr     : natural range 0 to G_FIFO_DEPTH - 1;
         variable v_rd     : natural range 0 to G_FIFO_DEPTH - 1;
         variable v_cnt    : natural range 0 to G_FIFO_DEPTH;
@@ -90,33 +91,19 @@ begin
         variable v_exp    : std_logic_vector(31 downto 0);
         variable v_age    : unsigned(63 downto 0);
     begin
-        if rst_n = '0' then
-            fifo_word      <= (others => (others => '0'));
-            fifo_ts        <= (others => (others => '0'));
-            wr_ptr         <= 0;
-            rd_ptr         <= 0;
-            count          <= 0;
-            ovf            <= '0';
-            r_ok_cnt       <= (others => '0');
-            r_err_cnt      <= (others => '0');
-            chk_mismatch   <= '0';
-            chk_no_echo    <= '0';
-            chk_unexpected <= '0';
-            chk_addr       <= (others => '0');
-            chk_data       <= (others => '0');
-        elsif rising_edge(clk) then
+        if rising_edge(clk) then
             chk_mismatch   <= '0';
             chk_no_echo    <= '0';
             chk_unexpected <= '0';
             chk_addr       <= (others => '0');
             chk_data       <= (others => '0');
 
-            if soft_rst = '1' or chk_clear = '1' then
+            if rst_n = '0' or chk_clear = '1' then
                 wr_ptr <= 0;
                 rd_ptr <= 0;
                 count  <= 0;
                 ovf    <= '0';
-                if soft_rst = '1' then
+                if rst_n = '0' then
                     r_ok_cnt  <= (others => '0');
                     r_err_cnt <= (others => '0');
                 end if;

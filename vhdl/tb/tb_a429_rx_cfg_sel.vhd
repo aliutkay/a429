@@ -21,12 +21,16 @@ architecture sim of tb_a429_rx_cfg_sel is
     signal act_cfg   : t_rx_cfg;
     signal act_mode  : std_logic_vector(1 downto 0);
     signal errors    : natural := 0;
+    -- DUT tek senkron reset girişine sahip: kanal seviyesindeki gibi
+    -- soft_rst burada rst_n ile birleştirilir.
+    signal dut_rst_n : std_logic;
 begin
+    dut_rst_n <= rst_n and not soft_rst;
     clk <= not clk after T_CLK / 2 when not sim_done else '0';
 
     dut : entity work.a429_rx_cfg_sel
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => soft_rst,
+            clk => clk, rst_n => dut_rst_n,
             cfg_sel => cfg_sel, cfg_apply => cfg_apply, cust_cfg => cust_cfg,
             act_cfg => act_cfg, act_mode => act_mode
         );

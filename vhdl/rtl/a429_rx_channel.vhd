@@ -23,16 +23,20 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.a429_pkg.all;
+use work.a429_presets_pkg.all;
 
 entity a429_rx_channel is
     generic (
+        G_PRESET_HS          : t_rx_cfg := C_RX_PRESET_HS;   -- HS preset (clk)
+        G_PRESET_LS          : t_rx_cfg := C_RX_PRESET_LS;   -- LS preset (clk)
         G_SYNC_STAGES        : positive := 4;
         G_WORD_DEPTH_LOG2    : positive := 8;
         G_ERR_DEPTH_LOG2     : positive := 8;
         G_BITDIAG_WORDS_LOG2 : positive := 3;
         G_BITDIAG_EN         : boolean  := true;
         G_HAS_CHECKER        : boolean  := false;
-        G_CHK_FIFO_DEPTH     : positive := 4
+        G_CHK_FIFO_DEPTH     : positive := 4;
+        G_RAM_STYLE          : string   := "auto"   -- a429_sdp_ram RAM stili (araç attribute'ları)
     );
     port (
         clk           : in  std_logic;
@@ -58,6 +62,7 @@ entity a429_rx_channel is
 end entity a429_rx_channel;
 
 architecture rtl of a429_rx_channel is
+    signal ch_rst_n            : std_logic;   -- rst_n AND NOT soft_rst (register'lı)
     signal act_cfg             : t_rx_cfg;
     signal act_mode            : std_logic_vector(1 downto 0);
 
@@ -86,15 +91,18 @@ architecture rtl of a429_rx_channel is
     signal err_data            : std_logic_vector(31 downto 0);
     signal rx_err_any          : std_logic;
 
-    signal chk_mismatch        : std_logic := '0';
-    signal chk_no_echo         : std_logic := '0';
-    signal chk_unexpected      : std_logic := '0';
-    signal chk_addr            : std_logic_vector(15 downto 0) := (others => '0');
-    signal chk_data            : std_logic_vector(31 downto 0) := (others => '0');
-    signal chk_ok_cnt          : std_logic_vector(31 downto 0) := (others => '0');
-    signal chk_err_cnt         : std_logic_vector(31 downto 0) := (others => '0');
-    signal chk_fifo_level      : std_logic_vector(3 downto 0)  := (others => '0');
-    signal chk_fifo_ovf        : std_logic := '0';
+    -- Not: Başlangıç değeri (:=) kullanılmaz; checker / BITDIAG kapalıyken bu
+    -- sinyaller aşağıdaki gen_no_* bloklarında açıkça '0' sürülür (başlangıç
+    -- değerini desteklemeyen sentez araçları / ASIC akışları için taşınabilir).
+    signal chk_mismatch        : std_logic;
+    signal chk_no_echo         : std_logic;
+    signal chk_unexpected      : std_logic;
+    signal chk_addr            : std_logic_vector(15 downto 0);
+    signal chk_data            : std_logic_vector(31 downto 0);
+    signal chk_ok_cnt          : std_logic_vector(31 downto 0);
+    signal chk_err_cnt         : std_logic_vector(31 downto 0);
+    signal chk_fifo_level      : std_logic_vector(3 downto 0);
+    signal chk_fifo_ovf        : std_logic;
 
     signal word_we             : std_logic;
     signal word_waddr          : std_logic_vector(G_WORD_DEPTH_LOG2 - 1 downto 0);
@@ -113,16 +121,26 @@ architecture rtl of a429_rx_channel is
     signal bit_we              : std_logic;
     signal bit_waddr           : std_logic_vector(G_BITDIAG_WORDS_LOG2 + 4 downto 0);
     signal bit_wdata           : std_logic_vector(63 downto 0);
-    signal bit_rdata           : std_logic_vector(63 downto 0) := (others => '0');
+    signal bit_rdata           : std_logic_vector(63 downto 0);
     signal r_bit_ptr           : unsigned(G_BITDIAG_WORDS_LOG2 + 4 downto 0);
     signal next_bit_ptr        : unsigned(G_BITDIAG_WORDS_LOG2 + 4 downto 0);
 begin
 
+    -- Kanal reseti (reset almayan tek register): donanım reseti (rst_n, senkron)
+    -- ve kanal yumuşak reseti (soft_rst) burada birleşir. Alt modüller yalnızca
+    -- ch_rst_n'e bakar; reset kanal başına ayrı bir ağdan dağıtılır.
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            ch_rst_n <= rst_n and not soft_rst;
+        end if;
+    end process;
+
     u_cfg : entity work.a429_rx_cfg_sel
+        generic map (G_PRESET_HS => G_PRESET_HS, G_PRESET_LS => G_PRESET_LS)
         port map (
             clk       => clk,
-            rst_n     => rst_n,
-            soft_rst  => soft_rst,
+            rst_n     => ch_rst_n,
             cfg_sel   => reg_in.cfg_sel,
             cfg_apply => reg_in.cfg_apply,
             cust_cfg  => reg_in.cust,
@@ -140,8 +158,7 @@ begin
         )
         port map (
             clk                 => clk,
-            rst_n               => rst_n,
-            soft_rst            => soft_rst,
+            rst_n               => ch_rst_n,
             pin_high            => pin_high,
             pin_low             => pin_low,
             cfg_glitch_size     => act_cfg.glitch_filter_size,
@@ -186,8 +203,7 @@ begin
             generic map (G_FIFO_DEPTH => G_CHK_FIFO_DEPTH)
             port map (
                 clk            => clk,
-                rst_n          => rst_n,
-                soft_rst       => soft_rst,
+                rst_n          => ch_rst_n,
                 chk_en         => reg_in.chk_enable,
                 chk_clear      => reg_in.chk_clear,
                 chk_timeout    => reg_in.chk_timeout,
@@ -210,6 +226,18 @@ begin
             );
     end generate;
 
+    gen_no_checker : if not G_HAS_CHECKER generate
+        chk_mismatch   <= '0';
+        chk_no_echo    <= '0';
+        chk_unexpected <= '0';
+        chk_addr       <= (others => '0');
+        chk_data       <= (others => '0');
+        chk_ok_cnt     <= (others => '0');
+        chk_err_cnt    <= (others => '0');
+        chk_fifo_level <= (others => '0');
+        chk_fifo_ovf   <= '0';
+    end generate;
+
     u_logger : entity work.a429_rx_logger
         generic map (
             G_WORD_DEPTH_LOG2    => G_WORD_DEPTH_LOG2,
@@ -219,8 +247,7 @@ begin
         )
         port map (
             clk                 => clk,
-            rst_n               => rst_n,
-            soft_rst            => soft_rst,
+            rst_n               => ch_rst_n,
             ts_now              => ts_now,
             enable              => reg_in.ctrl_enable,
             freeze              => reg_in.ctrl_freeze,
@@ -287,14 +314,10 @@ begin
                      r_bit_ptr + 1                                                when reg_in.bit_rd_last = '1' else
                      r_bit_ptr;
 
-    process (clk, rst_n)
+    process (clk)
     begin
-        if rst_n = '0' then
-            r_word_ptr <= (others => '0');
-            r_err_ptr  <= (others => '0');
-            r_bit_ptr  <= (others => '0');
-        elsif rising_edge(clk) then
-            if soft_rst = '1' or reg_in.ctrl_clear = '1' then
+        if rising_edge(clk) then
+            if ch_rst_n = '0' or reg_in.ctrl_clear = '1' then
                 r_word_ptr <= (others => '0');
                 r_err_ptr  <= (others => '0');
                 r_bit_ptr  <= (others => '0');
@@ -307,7 +330,7 @@ begin
     end process;
 
     u_word_ram : entity work.a429_sdp_ram
-        generic map (G_ADDR_W => G_WORD_DEPTH_LOG2, G_DATA_W => 144)
+        generic map (G_ADDR_W => G_WORD_DEPTH_LOG2, G_DATA_W => 144, G_RAM_STYLE => G_RAM_STYLE)
         port map (
             clk   => clk,
             we    => word_we,
@@ -318,7 +341,7 @@ begin
         );
 
     u_err_ram : entity work.a429_sdp_ram
-        generic map (G_ADDR_W => G_ERR_DEPTH_LOG2, G_DATA_W => 128)
+        generic map (G_ADDR_W => G_ERR_DEPTH_LOG2, G_DATA_W => 128, G_RAM_STYLE => G_RAM_STYLE)
         port map (
             clk   => clk,
             we    => err_we,
@@ -330,7 +353,7 @@ begin
 
     gen_bit_ram : if G_BITDIAG_EN generate
         u_bit_ram : entity work.a429_sdp_ram
-            generic map (G_ADDR_W => G_BITDIAG_WORDS_LOG2 + 5, G_DATA_W => 64)
+            generic map (G_ADDR_W => G_BITDIAG_WORDS_LOG2 + 5, G_DATA_W => 64, G_RAM_STYLE => G_RAM_STYLE)
             port map (
                 clk   => clk,
                 we    => bit_we,
@@ -339,6 +362,10 @@ begin
                 raddr => std_logic_vector(next_bit_ptr),
                 rdata => bit_rdata
             );
+    end generate;
+
+    gen_no_bit_ram : if not G_BITDIAG_EN generate
+        bit_rdata <= (others => '0');
     end generate;
 
     -- Register okuma eşlemeleri

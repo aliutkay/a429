@@ -26,13 +26,17 @@ architecture sim of tb_a429_glitch_filter is
     signal gtot    : std_logic_vector(15 downto 0);
     signal gwin    : std_logic_vector(15 downto 0);
     signal errors  : natural := 0;
+    -- DUT tek senkron reset girişine sahip: kanal seviyesindeki gibi
+    -- soft_rst burada rst_n ile birleştirilir.
+    signal dut_rst_n : std_logic;
 begin
+    dut_rst_n <= rst_n and not soft_rst;
     clk <= not clk after T_CLK / 2 when not sim_done else '0';
 
     dut : entity work.a429_glitch_filter
         generic map (G_SIZE_W => 16, G_CNT_W => 16)
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => soft_rst,
+            clk => clk, rst_n => dut_rst_n,
             glitch_size => gsize,
             rx_high_in => hi_in, rx_low_in => lo_in,
             rx_high_out => hi_out, rx_low_out => lo_out,

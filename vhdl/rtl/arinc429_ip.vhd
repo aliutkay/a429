@@ -20,6 +20,16 @@
 --           sinyalleri arinc429_core record portlarına 1-1 bağlanır.
 --   REQ-3 : Bu dosya vhdl/scripts/gen_axil_spec.py ile otomatik üretilir;
 --           farklı RX kanal sayılarında tek komutla yenilenebilir.
+--   REQ-4 : S_AXI_ARESETN, AXI4 kuralına uygun olarak S_AXI_ACLK'ye senkron
+--           bırakılmış (sistem reset senkronizöründen gelen) reset'tir; AXIL
+--           slave onu doğrudan kullanır. Çekirdek kendi a429_rst_sync'i ile
+--           assert anında (saat olmasa da) tx_high/tx_low'u '00'a çeker.
+--   REQ-5 : Yapılandırma (elle DEĞİŞTİRMEYİN, generator ile yeniden üretin):
+--             Sistem saati      : 50000000 Hz (--clk-hz; HS/LS preset'leri buna göre)
+--             Word RAM derinliği: 256 (--word-depth)
+--             Error RAM derinliği: 256 (--err-depth)
+--             Bit Diagnostic    : 8 Word (--bitdiag-words)
+--             RAM stili         : auto (--ram-style; ram_style / ramstyle / syn_ramstyle)
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -240,6 +250,42 @@ architecture rtl of arinc429_ip is
     signal tb_reg_out    : t_rx_reg_out;
     signal rx_reg_in     : t_rx_reg_in_arr(0 to 0) := (others => C_RX_REG_IN_ZERO);
     signal rx_reg_out    : t_rx_reg_out_arr(0 to 0);
+
+    -- HS / LS preset'leri: 50000000 Hz için a429/presets.py ile hesaplandı (clk sayısı)
+    constant C_IP_RX_PRESET_HS : t_rx_cfg := (
+        glitch_filter_size => u16(20),
+        min_pulse          => u16(81),
+        max_pulse          => u16(408),
+        min_bit            => u16(463),
+        max_bit            => u16(539),
+        max_pulse_err      => u16(8),
+        max_null_err       => u16(9),
+        max_gap_err        => u16(185),
+        parity_mode        => C_PAR_ODD
+    );
+    constant C_IP_RX_PRESET_LS : t_rx_cfg := (
+        glitch_filter_size => u16(245),
+        min_pulse          => u16(980),
+        max_pulse          => u16(2915),
+        min_bit            => u16(3704),
+        max_bit            => u16(4306),
+        max_pulse_err      => u16(98),
+        max_null_err       => u16(106),
+        max_gap_err        => u16(1481),
+        parity_mode        => C_PAR_ODD
+    );
+    constant C_IP_TX_PRESET_HS : t_tx_cfg := (
+        pulse_dur => u16(250),
+        null_dur  => u16(250),
+        gap_dur   => u32(2000),
+        slp       => '1'
+    );
+    constant C_IP_TX_PRESET_LS : t_tx_cfg := (
+        pulse_dur => u16(2000),
+        null_dur  => u16(2000),
+        gap_dur   => u32(16000),
+        slp       => '0'
+    );
     signal s_tb_word_raddr : std_logic_vector(7 downto 0);
     signal s_tb_err_raddr  : std_logic_vector(7 downto 0);
     signal s_tb_bit_widx   : std_logic_vector(2 downto 0);
@@ -430,6 +476,10 @@ begin
 
     u_core : entity work.arinc429_core
         generic map (
+            G_RX_PRESET_HS       => C_IP_RX_PRESET_HS,
+            G_RX_PRESET_LS       => C_IP_RX_PRESET_LS,
+            G_TX_PRESET_HS       => C_IP_TX_PRESET_HS,
+            G_TX_PRESET_LS       => C_IP_TX_PRESET_LS,
             G_NUM_RX             => 1,
             G_TX_EN              => true,
             G_TXBIT_EN           => true,
@@ -438,7 +488,8 @@ begin
             G_ERR_DEPTH_LOG2     => 8,
             G_BITDIAG_WORDS_LOG2 => 3,
             G_BITDIAG_EN         => true,
-            G_CHK_FIFO_DEPTH     => G_CHK_FIFO_DEPTH
+            G_CHK_FIFO_DEPTH     => G_CHK_FIFO_DEPTH,
+            G_RAM_STYLE          => "auto"
         )
         port map (
             clk           => S_AXI_ACLK,

@@ -24,8 +24,7 @@ module fv_a429_rx_decoder (
 
     a429_rx_decoder dut (
         .clk                 (clk),
-        .rst_n               (rst_n),
-        .soft_rst            (soft_rst),
+        .rst_n               (rst_n & ~soft_rst),   // DUT tek senkron reset girişi
         .cfg_min_pulse       (cfg_min_pulse),
         .cfg_max_pulse       (cfg_max_pulse),
         .cfg_min_bit         (cfg_min_bit),

@@ -10,7 +10,7 @@
 --   REQ-1 : tx_busy '0' -> '1' geçişinde tam 1 clk tx_word_start = '1' üretilir
 --           (TX_WORD_CNT artımı ve TX BIT Checker FIFO eklemesi için).
 --   REQ-2 : tx_busy '1' -> '0' geçişinde tam 1 clk tx_word_done = '1' üretilir.
---   REQ-3 : rst_n = '0' veya soft_rst = '1' durumunda dahili busy_d1 sıfırlanır.
+--   REQ-3 : rst_n = '0' (senkron; kanal soft reset'i dahil) durumunda dahili busy_d1 sıfırlanır.
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -19,7 +19,6 @@ entity a429_tx_word_evt is
     port (
         clk           : in  std_logic;
         rst_n         : in  std_logic;
-        soft_rst      : in  std_logic;
         tx_busy       : in  std_logic;
         tx_word_start : out std_logic;
         tx_word_done  : out std_logic
@@ -30,12 +29,10 @@ architecture rtl of a429_tx_word_evt is
     signal busy_d1 : std_logic;
 begin
 
-    process (clk, rst_n)
+    process (clk)
     begin
-        if rst_n = '0' then
-            busy_d1 <= '0';
-        elsif rising_edge(clk) then
-            if soft_rst = '1' then
+        if rising_edge(clk) then
+            if rst_n = '0' then
                 busy_d1 <= '0';
             else
                 busy_d1 <= tx_busy;

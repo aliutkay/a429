@@ -22,6 +22,7 @@ prove_comb() {
     read_verilog -sv -formal ${WORK}/${ent}.v vhdl/formal/${name}.sv;
     prep -top ${name};
     flatten;
+    memory_map;
     chformal -lower;
     opt -fast;
     sat -verify -prove-asserts -show-ports
@@ -55,6 +56,7 @@ prove_seq() {
     read_verilog -sv -formal vhdl/formal/${name}.sv;
     prep -top ${name};
     flatten;
+    memory_map;
     async2sync;
     chformal -lower;
     opt -fast;

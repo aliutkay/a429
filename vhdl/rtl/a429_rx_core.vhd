@@ -13,8 +13,8 @@
 --   REQ-2 : Pin -> decoder toplam sabit gecikmesi = G_SYNC_STAGES +
 --           cfg_glitch_size + 1 clock'tur; tüm kenarlar eşit geciktiği için
 --           darbe, null ve gap süre ölçümleri korunur.
---   REQ-3 : soft_rst yalnızca glitch_filter ve rx_decoder'ı senkron sıfırlar;
---           a429_cdc_sync yalnızca asenkron rst_n ile sıfırlanır.
+--   REQ-3 : rst_n (senkron kanal reseti, soft reset dahil) CDC senkronizörünü,
+--           glitch_filter'ı ve rx_decoder'ı sıfırlar.
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -31,7 +31,6 @@ entity a429_rx_core is
     port (
         clk                 : in  std_logic;
         rst_n               : in  std_logic;
-        soft_rst            : in  std_logic := '0';
 
         pin_high            : in  std_logic;
         pin_low             : in  std_logic;
@@ -109,7 +108,6 @@ begin
         port map (
             clk              => clk,
             rst_n            => rst_n,
-            soft_rst         => soft_rst,
             glitch_size      => cfg_glitch_size,
             rx_high_in       => sync_vec(1),
             rx_low_in        => sync_vec(0),
@@ -125,7 +123,6 @@ begin
         port map (
             clk                 => clk,
             rst_n               => rst_n,
-            soft_rst            => soft_rst,
             cfg_min_pulse       => cfg_min_pulse,
             cfg_max_pulse       => cfg_max_pulse,
             cfg_min_bit         => cfg_min_bit,

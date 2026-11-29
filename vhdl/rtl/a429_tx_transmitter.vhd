@@ -26,7 +26,7 @@
 --           inter_word_gap olur (clk hassasiyetinde, tb_a429_timing).
 --   REQ-5 : tx_busy 32 bit + (gap_dur - 1) clk boyunca '1', WT_IDLE'da '0'.
 --           word_tx yakalanan 32-bit Word'ü (TX BIT Checker için) dışarı verir.
---   REQ-6 : soft_rst = '1' veya rst_n = '0' anında FSM WT_IDLE'a, çıkışlar
+--   REQ-6 : rst_n = '0' (senkron; kanal soft reset'i dahil) anında FSM WT_IDLE'a, çıkışlar
 --           NULL ("00") durumuna döner.
 --------------------------------------------------------------------------------
 library ieee;
@@ -38,7 +38,6 @@ entity a429_tx_transmitter is
     port (
         clk        : in  std_logic;
         rst_n      : in  std_logic;
-        soft_rst   : in  std_logic;
 
         act_cfg    : in  t_tx_cfg;
         start_trig : in  std_logic;
@@ -74,26 +73,15 @@ architecture rtl of a429_tx_transmitter is
     end function;
 begin
 
-    process (clk, rst_n)
+    process (clk)
         variable v_p : unsigned(15 downto 0);
         variable v_n : unsigned(15 downto 0);
         variable v_g : unsigned(31 downto 0);
         variable v_b : std_logic;
     begin
-        if rst_n = '0' then
-            state    <= WT_IDLE;
-            lat_word <= (others => '0');
-            bit_idx  <= 0;
-            dur_cnt  <= (others => '0');
-            r_pulse  <= to_unsigned(250, 16);
-            r_null   <= to_unsigned(250, 16);
-            r_gap    <= to_unsigned(2000, 32);
-            wt_high  <= '0';
-            wt_low   <= '0';
-        elsif rising_edge(clk) then
-            if soft_rst = '1' then
+        if rising_edge(clk) then
+            if rst_n = '0' then
                 state    <= WT_IDLE;
-                lat_word <= (others => '0');
                 bit_idx  <= 0;
                 dur_cnt  <= (others => '0');
                 wt_high  <= '0';

@@ -34,7 +34,9 @@ begin
     begin
         rst_n    <= '0';
         async_in <= "10";
-        wait for 5 ns;
+        -- Senkron reset: ilk yükselen kenardan sonra çıkış G_RST_VALUE olmalı
+        wait until rising_edge(clk);
+        wait for 1 ns;
         chk(sync_out = "00", "Reset sirasinda cikis G_RST_VALUE=00 olmali");
 
         wait until rising_edge(clk);

@@ -39,8 +39,7 @@ module fv_a429_rx_logger (
 
     a429_rx_logger dut (
         .clk                 (clk),
-        .rst_n               (rst_n),
-        .soft_rst            (soft_rst),
+        .rst_n               (rst_n & ~soft_rst),   // DUT tek senkron reset girişi
         .ts_now              (ts_now),
         .enable              (enable),
         .freeze              (freeze),
@@ -118,29 +117,46 @@ module fv_a429_rx_logger (
         // P0: frozen kombinasyonel olarak freeze OR global_freeze
         assert(frozen == (freeze || global_freeze));
 
+        // RAM yazma portu kombinasyoneldir: olay (valid / hata) ile AYNI clk'de yazılır.
+        // Sayaçlar ise bir sonraki clk'de güncellenir.
+        if (f_past_valid) begin
+            // P1a: Reset / clear aktifken RAM'e yazılmaz
+            if (!rst_n || soft_rst || clear)
+                assert(!word_we && !err_we && !bit_we);
+            // P2a: enable = 0 iken RAM'e yazılmaz
+            if (!enable)
+                assert(!word_we && !err_we && !bit_we);
+            // P3a: FREEZE aktifken RAM'e ASLA yazılmaz (okuma bütünlüğü garantisi!)
+            if (freeze || global_freeze)
+                assert(!word_we && !err_we && !bit_we);
+            // P4a: Aktif ve donuk değilken hiçbir hata biti kaybolmaz (OR korunumu)
+            if (rst_n && !soft_rst && !clear && enable && !(freeze || global_freeze) && exp_code != 16'd0) begin
+                assert(err_we == 1'b1);
+                assert(err_wdata[63:48] == exp_code);
+                assert(err_waddr == err_cnt[7:0]);
+            end
+            if (rst_n && !soft_rst && !clear && enable && !(freeze || global_freeze) && word_valid) begin
+                assert(word_we == 1'b1);
+                assert(word_waddr == word_cnt[7:0]);
+                assert(word_wdata[79:48] == word_data);
+            end
+        end
+
         if (f_past_valid && rst_n) begin
             if (!p_rst_n || p_soft_rst || p_clear) begin
-                // P1: Reset / clear -> tüm sayaçlar, wrap ve RAM we sıfır
-                assert(!word_we && !err_we && !bit_we);
+                // P1b: Reset / clear sonrası tüm sayaçlar ve wrap sıfır
                 assert(word_cnt == 32'd0 && err_cnt == 32'd0 && drop_cnt == 32'd0);
                 assert(!word_wrap && !err_wrap);
             end else begin
-                // P2: enable=0 -> RAM yazması yok, hiçbir sayaç değişmez
-                if (!p_en) begin
-                    assert(!word_we && !err_we && !bit_we);
+                // P2b: enable=0 -> hiçbir sayaç değişmez
+                if (!p_en)
                     assert(word_cnt == p_wcnt && err_cnt == p_ecnt && drop_cnt == p_dcnt);
-                end
-                // P3: FREEZE aktifken RAM'e ASLA yazılmaz (okuma bütünlüğü garantisi!)
-                if (p_frz) begin
-                    assert(!word_we && !err_we && !bit_we);
+                // P3b: FREEZE sırasında Word / hata sayaçları değişmez
+                if (p_frz)
                     assert(word_cnt == p_wcnt && err_cnt == p_ecnt);
-                end
-                // P4: Aktif ve donuk değilken hiçbir hata biti kaybolmaz (OR korunumu)
-                if (p_en && !p_frz && (p_code != 16'd0)) begin
-                    assert(err_we == 1'b1);
-                    assert(err_wdata[63:48] == p_code);
+                // P4b: Aktif ve donuk değilken hata kaydı sayacı tam +1 artar
+                if (p_en && !p_frz && (p_code != 16'd0))
                     assert(err_cnt == p_ecnt + 32'd1);
-                end
             end
         end
     end

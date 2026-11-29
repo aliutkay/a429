@@ -26,7 +26,8 @@
 --   REQ-7 : Tespit edilen 8 hata (clk başına en fazla 1 bayrak): BUS_FAULT,
 --           NOISE_VIOLATION, GAP_VIOLATION, BIT_EARLY, PULSE_GLITCH,
 --           PULSE_STUCK, BIT_TIMEOUT, PARITY.
---   REQ-8 : soft_rst = '1' durumunda FSM ST_ERR_RECOVERY'ye döner.
+--   REQ-8 : rst_n = '0' (senkron; kanal soft reset'i dahil) durumunda FSM
+--           ST_ERR_RECOVERY'ye döner.
 --   REQ-9 : sync_wait = '1' iff FSM ST_ERR_RECOVERY'de (STATUS.SYNC_WAIT teşhis biti).
 --------------------------------------------------------------------------------
 library ieee;
@@ -42,7 +43,6 @@ entity a429_rx_decoder is
     port (
         clk                : in  std_logic;
         rst_n              : in  std_logic;
-        soft_rst           : in  std_logic := '0';
 
         -- Config (aktif değerler; decoder IDLE / ERR_RECOVERY'deyken iç kopyaya alınır)
         cfg_min_pulse      : in  std_logic_vector(G_DUR_W - 1 downto 0);
@@ -163,7 +163,7 @@ begin
     bus_pulse <= '1' when bus_state = "10" or bus_state = "01" else '0';
     bus_fault <= '1' when bus_state = "11" else '0';
 
-    process (clk, rst_n)
+    process (clk)
         variable v_glitch   : unsigned(G_CNT_W - 1 downto 0);
         variable v_bit_done : boolean;
         variable v_par_ok   : boolean;
@@ -200,56 +200,7 @@ begin
             return std_logic_vector(resize(d, 32));
         end function;
     begin
-        if rst_n = '0' then
-            state         <= ST_ERR_RECOVERY;
-            gap_cnt       <= (others => '0');
-            bit_cnt       <= (others => '0');
-            shift_reg     <= (others => '0');
-            parity_acc    <= '0';
-            cur_bit       <= (others => '0');
-            exp_polarity  <= "00";
-
-            r_min_pulse   <= to_unsigned(1, G_DUR_W);
-            r_max_pulse   <= to_unsigned(1, G_DUR_W);
-            r_min_bit     <= to_unsigned(2, G_DUR_W);
-            r_max_bit     <= to_unsigned(2, G_DUR_W);
-            r_min_gap_m1  <= to_unsigned(7, G_DUR_W + 2);
-            r_max_p_err   <= (others => '1');
-            r_max_n_err   <= (others => '1');
-            r_max_g_err   <= (others => '1');
-            r_parity      <= "01";
-
-            cur_pulse_dur <= (others => '0');
-            cur_pulse_err <= (others => '0');
-            cur_null_err  <= (others => '0');
-            prev_null_dur <= (others => '0');
-            null_err_base <= (others => '0');
-            lat_gap_dur   <= (others => '0');
-            lat_gap_err   <= (others => '0');
-
-            word_start        <= '0';
-            word_data         <= (others => '0');
-            word_gap_dur      <= (others => '0');
-            word_gap_err_cnt  <= (others => '0');
-            word_valid        <= '0';
-            bit_idx           <= (others => '0');
-            bit_pulse_dur     <= (others => '0');
-            bit_null_dur      <= (others => '0');
-            bit_pulse_err_cnt <= (others => '0');
-            bit_null_err_cnt  <= (others => '0');
-            bit_valid         <= '0';
-            err_bus_fault       <= '0';
-            err_noise_violation <= '0';
-            err_gap_violation   <= '0';
-            err_bit_early       <= '0';
-            err_pulse_glitch    <= '0';
-            err_pulse_stuck     <= '0';
-            err_bit_timeout     <= '0';
-            err_parity          <= '0';
-            err_addr            <= (others => '0');
-            err_data            <= (others => '0');
-
-        elsif rising_edge(clk) then
+        if rising_edge(clk) then
             -- 1 clk'lik çıkışların varsayılanı
             word_start          <= '0';
             word_valid          <= '0';
@@ -289,11 +240,14 @@ begin
                 r_parity    <= cfg_parity_mode;
             end if;
 
-            if soft_rst = '1' then
+            -- Senkron reset (rst_n: kanal reseti, soft reset dahil).
+            -- Veri register'ları (shift_reg, lat_gap_*, word_* / bit_* çıkışları)
+            -- reset almaz: yalnızca valid darbeleriyle birlikte kullanılırlar ve
+            -- Word başında (ST_IDLE) / bit sonunda yeniden yüklenirler.
+            if rst_n = '0' then
                 state         <= ST_ERR_RECOVERY;
                 gap_cnt       <= (others => '0');
                 bit_cnt       <= (others => '0');
-                shift_reg     <= (others => '0');
                 parity_acc    <= '0';
                 cur_bit       <= (others => '0');
                 exp_polarity  <= "00";
@@ -302,8 +256,6 @@ begin
                 cur_null_err  <= (others => '0');
                 prev_null_dur <= (others => '0');
                 null_err_base <= (others => '0');
-                lat_gap_dur   <= (others => '0');
-                lat_gap_err   <= (others => '0');
             elsif bus_fault = '1' then
                 -- 11: her durumda hata (toparlanma sırasında tekrar raporlanmaz)
                 if state /= ST_ERR_RECOVERY then
@@ -496,6 +448,20 @@ begin
                         end if;
 
                 end case;
+            end if;
+
+            -- Config iç kopyası varsayılana döner; ST_ERR_RECOVERY'de her clk
+            -- aktif config'ten yeniden yüklendiği için reset sonrası 1 clk sürer.
+            if rst_n = '0' then
+                r_min_pulse  <= to_unsigned(1, G_DUR_W);
+                r_max_pulse  <= to_unsigned(1, G_DUR_W);
+                r_min_bit    <= to_unsigned(2, G_DUR_W);
+                r_max_bit    <= to_unsigned(2, G_DUR_W);
+                r_min_gap_m1 <= to_unsigned(7, G_DUR_W + 2);
+                r_max_p_err  <= (others => '1');
+                r_max_n_err  <= (others => '1');
+                r_max_g_err  <= (others => '1');
+                r_parity     <= "01";
             end if;
         end if;
     end process;

@@ -23,7 +23,7 @@
 --           Yeni bir stable durum kabul edildiğinde glitch_win_cnt sıfırlanır
 --           (decoder her fazın gürültüsünü bağımsız ölçer; Max Pulse / Null /
 --           Gap Glitch Error limitleri clk cinsindendir).
---   REQ-5 : soft_rst = '1' veya rst_n = '0' durumunda çıkış NULL ("00"), tüm
+--   REQ-5 : rst_n = '0' (senkron; kanal soft reset'i dahil) durumunda çıkış NULL ("00"), tüm
 --           sayaçlar ve zamanlayıcı sıfırlanır.
 --------------------------------------------------------------------------------
 library ieee;
@@ -38,7 +38,6 @@ entity a429_glitch_filter is
     port (
         clk              : in  std_logic;
         rst_n            : in  std_logic;
-        soft_rst         : in  std_logic := '0';
 
         glitch_size      : in  std_logic_vector(G_SIZE_W - 1 downto 0);  -- clk
 
@@ -71,17 +70,10 @@ begin
 
     cur_state <= rx_high_in & rx_low_in;
 
-    process (clk, rst_n)
+    process (clk)
     begin
-        if rst_n = '0' then
-            last_state   <= "00";
-            stable_state <= "00";
-            timer        <= (others => '0');
-            total_cnt    <= (others => '0');
-            win_cnt      <= (others => '0');
-            glitch_tick  <= '0';
-        elsif rising_edge(clk) then
-            if soft_rst = '1' then
+        if rising_edge(clk) then
+            if rst_n = '0' then
                 last_state   <= "00";
                 stable_state <= "00";
                 timer        <= (others => '0');

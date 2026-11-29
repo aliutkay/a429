@@ -4,15 +4,19 @@
 --
 -- Amaç:
 --   Reset sonrası veya CFG_SEL = 0/1 seçildiğinde donanıma yüklenen gömülü
---   High Speed (100 kbps) ve Low Speed (12.5 kbps) RX/TX preset sabitlerini
---   barındırır.
+--   High Speed (100 kbps) ve Low Speed (12.5 kbps) RX/TX preset'lerinin
+--   50 MHz VARSAYILAN değerlerini barındırır. Bu sabitler yalnızca generic
+--   varsayılanı ve birim testleri içindir: arinc429_ip.vhd (gen_axil_spec.py
+--   --clk-hz) sistem saatine göre hesaplanan preset'leri arinc429_core ->
+--   kanal -> cfg_sel G_*_PRESET_* generic'leriyle geçirir.
 --
 -- Gereksinimler:
 --   REQ-1 : Tüm preset süreleri sıfırdan büyük, geçerli ARINC 429 zamanlama
 --           sınırlarında olmalıdır (reset anında alıcı kilitlenmemelidir).
 --   REQ-2 : Değerler ARINC 429 Test Aracı (a429/model.py, a429/txcfg.py) ile
 --           50 MHz sistem saati, HI-8591 RX, HI-8597 TX ve LVCMOS33 için
---           hesaplanmıştır; farklı saat frekanslarında tool'dan güncellenir.
+--           hesaplanmıştır; farklı saat frekanslarında bu dosya DEĞİŞTİRİLMEZ,
+--           gen_axil_spec.py --clk-hz ile top yeniden üretilir.
 --   REQ-3 : Preset'lerde varsayılan parity modu Odd (C_PAR_ODD = "01"),
 --           TX eğim pini HS için '1' (1.5 µs), LS için '0' (10 µs) olmalıdır.
 --------------------------------------------------------------------------------

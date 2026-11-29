@@ -29,12 +29,16 @@ architecture sim of tb_a429_tx_transmitter is
     begin
         if k < 8 then return w(7 - k); else return w(k); end if;
     end function;
+    -- DUT tek senkron reset girişine sahip: kanal seviyesindeki gibi
+    -- soft_rst burada rst_n ile birleştirilir.
+    signal dut_rst_n : std_logic;
 begin
+    dut_rst_n <= rst_n and not soft_rst;
     clk <= not clk after T_CLK / 2 when not sim_done else '0';
 
     dut : entity work.a429_tx_transmitter
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => soft_rst,
+            clk => clk, rst_n => dut_rst_n,
             act_cfg => act_cfg, start_trig => start_trig, word_in => word_in,
             line_high => lh, line_low => ll, tx_busy => busy, word_tx => word_tx
         );

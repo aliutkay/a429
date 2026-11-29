@@ -22,8 +22,7 @@ module fv_a429_word_checker (
 
     a429_word_checker dut (
         .clk            (clk),
-        .rst_n          (rst_n),
-        .soft_rst       (soft_rst),
+        .rst_n          (rst_n & ~soft_rst),   // DUT tek senkron reset girişi
         .chk_en         (chk_en),
         .chk_clear      (chk_clear),
         .chk_timeout    (chk_timeout),

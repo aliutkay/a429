@@ -29,12 +29,16 @@ architecture sim of tb_a429_tx_core is
     signal tx_h, tx_l, tx_slp, tx_busy, sc_act : std_logic;
     signal tx_w : std_logic_vector(31 downto 0);
     signal errors : natural := 0;
+    -- DUT tek senkron reset girişine sahip: kanal seviyesindeki gibi
+    -- soft_rst burada rst_n ile birleştirilir.
+    signal dut_rst_n : std_logic;
 begin
+    dut_rst_n <= rst_n and not soft_rst;
     clk <= not clk after T_CLK / 2 when not sim_done else '0';
 
     dut : entity work.a429_tx_core
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => soft_rst, act_cfg => act_cfg,
+            clk => clk, rst_n => dut_rst_n, act_cfg => act_cfg,
             transmitter_en => tx_en, msg_sched_en => sched_mode, builder_en => bld_en,
             label_val => lbl, sdi => sdi, data => data, ssm => ssm, parity_type => par_type,
             sched_en => sched_en, initial_delay => idly, inter_word_gap => iwgp,

@@ -16,8 +16,7 @@ module fv_a429_tx_transmitter (
 
     a429_tx_transmitter dut (
         .clk                 (clk),
-        .rst_n               (rst_n),
-        .soft_rst            (soft_rst),
+        .rst_n               (rst_n & ~soft_rst),   // DUT tek senkron reset girişi
         .\act_cfg[pulse_dur] (pulse_dur),
         .\act_cfg[null_dur]  (null_dur),
         .\act_cfg[gap_dur]   (gap_dur),

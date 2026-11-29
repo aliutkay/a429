@@ -41,13 +41,17 @@ architecture sim of tb_a429_rx_logger is
     signal frozen, word_wrap, err_wrap, rx_err_any : std_logic;
     signal word_cnt, err_cnt, drop_cnt, last_word  : std_logic_vector(31 downto 0);
     signal errors : natural := 0;
+    -- DUT tek senkron reset girişine sahip: kanal seviyesindeki gibi
+    -- soft_rst burada rst_n ile birleştirilir.
+    signal dut_rst_n : std_logic;
 begin
+    dut_rst_n <= rst_n and not soft_rst;
     clk <= not clk after T_CLK / 2 when not sim_done else '0';
 
     dut : entity work.a429_rx_logger
         generic map (G_WORD_DEPTH_LOG2 => 2, G_ERR_DEPTH_LOG2 => 2, G_BITDIAG_WORDS_LOG2 => 2, G_BITDIAG_EN => true)
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => soft_rst, ts_now => ts_now,
+            clk => clk, rst_n => dut_rst_n, ts_now => ts_now,
             enable => enable, freeze => freeze, global_freeze => gfreeze, clear => clear,
             word_start => word_start, word_data => word_data, word_gap_dur => word_gap,
             word_gap_err_cnt => word_gerr, word_valid => word_valid,
@@ -81,37 +85,59 @@ begin
         -- 1) enable=0 iken yazmamalı
         enable <= '0';
         ts_now <= x"0000000000000100"; word_start <= '1'; tick; word_start <= '0';
-        word_data <= x"12345678"; word_valid <= '1'; tick; word_valid <= '0';
-        chk(word_we = '0' and unsigned(word_cnt) = 0, "enable=0 iken kayit yazilmamali");
+        word_data <= x"12345678"; word_valid <= '1'; wait for 1 ns;
+        chk(word_we = '0', "enable=0 iken RAM'e yazilmamali");
+        tick; word_valid <= '0';
+        chk(unsigned(word_cnt) = 0, "enable=0 iken sayac artmamali");
 
         -- 2) enable=1: word_start timestamp'ini yakalayıp Word RAM'e yazmalı
         enable <= '1';
         ts_now <= x"0000000100000AAA"; word_start <= '1'; tick; word_start <= '0';
         ts_now <= x"0000000100000BBB";
         word_data <= x"CAFEBABE"; word_gap <= u32(500); word_gerr <= u16(3); word_valid <= '1';
-        tick; word_valid <= '0';
+        wait for 1 ns;
+        -- RAM yazma portu word_valid ile aynı clk'de (ara register yok)
         chk(word_we = '1' and word_waddr = "00" and word_wdata(143 downto 80) = x"0000000100000AAA"
-            and word_wdata(79 downto 48) = x"CAFEBABE" and last_word = x"CAFEBABE" and unsigned(word_cnt) = 1,
-            "Word RAM kaydi ve word_start timestamp'i dogru olmali");
+            and word_wdata(79 downto 48) = x"CAFEBABE" and word_wdata(47 downto 16) = u32(500)
+            and word_wdata(15 downto 0) = u16(3),
+            "Word RAM yazma portu ve word_start timestamp'i dogru olmali");
+        tick; word_valid <= '0';
+        chk(last_word = x"CAFEBABE" and unsigned(word_cnt) = 1 and word_waddr = "01",
+            "LAST_WORD, WORD_CNT ve sonraki yazma adresi dogru olmali");
 
         -- 3) FREEZE=1 ve GLOBAL_FREEZE=1 -> DROP_CNT artmalı
         freeze <= '1';
-        word_valid <= '1'; tick; word_valid <= '0';
-        chk(frozen = '1' and word_we = '0' and unsigned(drop_cnt) = 1 and unsigned(word_cnt) = 1,
-            "FREEZE sirasinda DROP_CNT artmali");
+        word_valid <= '1'; wait for 1 ns;
+        chk(frozen = '1' and word_we = '0', "FREEZE sirasinda RAM'e yazilmamali");
+        tick; word_valid <= '0';
+        chk(unsigned(drop_cnt) = 1 and unsigned(word_cnt) = 1, "FREEZE sirasinda DROP_CNT artmali");
         freeze <= '0'; gfreeze <= '1';
-        c_ne <= '1'; tick; c_ne <= '0';
-        chk(frozen = '1' and err_we = '0' and unsigned(drop_cnt) = 2, "GLOBAL_FREEZE hatayi drop etmeli");
+        c_ne <= '1'; wait for 1 ns;
+        chk(frozen = '1' and err_we = '0', "GLOBAL_FREEZE sirasinda hata RAM'e yazilmamali");
+        tick; c_ne <= '0';
+        chk(unsigned(drop_cnt) = 2, "GLOBAL_FREEZE hatayi drop etmeli");
         gfreeze <= '0';
 
         -- 4) Eşzamanlı çoklu hata: FSM (e_bus) + Checker (c_ne) -> code OR'lanır, addr/data FSM'den alınır
         e_bus <= '1'; err_addr <= u16(7); err_data <= u32(99);
         c_ne  <= '1'; c_addr <= u16(2); c_data <= x"DEAD0001";
-        tick;
-        e_bus <= '0'; c_ne <= '0';
-        chk(err_we = '1' and err_wdata(63 downto 48) = x"0201"
+        wait for 1 ns;
+        chk(err_we = '1' and err_waddr = "00" and err_wdata(127 downto 64) = ts_now
+            and err_wdata(63 downto 48) = x"0201"
             and err_wdata(47 downto 32) = u16(7) and err_wdata(31 downto 0) = u32(99),
             "Coklu hata OR'lanmali ve FSM oncelikli olmali");
+        tick;
+        e_bus <= '0'; c_ne <= '0';
+        chk(unsigned(err_cnt) = 1 and err_waddr = "01", "ERR_CNT ve sonraki hata adresi dogru olmali");
+
+        -- 4b) Bit Diagnostic yazması bit_valid ile aynı clk'de; adres = word_cnt(1:0) & bit_idx
+        bit_idx <= "00101"; b_p <= u16(250); b_pe <= u16(1); b_n <= u16(249); b_ne <= u16(2);
+        bit_valid <= '1'; wait for 1 ns;
+        chk(bit_we = '1' and bit_waddr = "0100101"
+            and bit_wdata = u16(250) & u16(1) & u16(249) & u16(2),
+            "Bit Diagnostic RAM yazma portu dogru olmali");
+        tick; bit_valid <= '0'; wait for 1 ns;
+        chk(bit_we = '0', "bit_valid bitince bit_we=0 olmali");
 
         -- 5) Word wrap testi (derinlik=4 -> 4. Word'de word_wrap='1')
         for i in 1 to 3 loop

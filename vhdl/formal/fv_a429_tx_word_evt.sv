@@ -11,8 +11,7 @@ module fv_a429_tx_word_evt (
 
     a429_tx_word_evt dut (
         .clk           (clk),
-        .rst_n         (rst_n),
-        .soft_rst      (soft_rst),
+        .rst_n         (rst_n & ~soft_rst),   // DUT tek senkron reset girişi
         .tx_busy       (tx_busy),
         .tx_word_start (tx_word_start),
         .tx_word_done  (tx_word_done)

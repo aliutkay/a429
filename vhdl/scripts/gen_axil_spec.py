@@ -3,6 +3,13 @@
 
 Kullanım:
   python3 vhdl/scripts/gen_axil_spec.py -o vhdl/axil --num-rx 1 --axil-studio /yol/axil-studio
+  python3 vhdl/scripts/gen_axil_spec.py --clk-hz 100000000 --word-depth 64 --err-depth 32 \
+          --bitdiag-words 4 --axil-studio /yol/axil-studio
+
+Yapılandırma (saat, RAM derinlikleri, BITDIAG) YALNIZCA üretilen arinc429_ip.vhd'ye generic
+değerleri olarak gömülür; vhdl/rtl altındaki diğer VHDL dosyaları değiştirilmez. HS/LS preset
+değerleri --clk-hz'den a429/presets.py ile hesaplanır. Derinlik veya BITDIAG değişince register
+genişlikleri (RADDR / CAPS_MEM) de değiştiği için AXIL slave (--axil-studio) yeniden üretilmelidir.
 
 AXIL Studio yolu verilmezse yalnızca arinc429_axil.regspec.json, arinc429.axproj.json ve
 IP kütüphanesi arinc429.axlib.json (depo kökü, --library) dosyalarını üretir; bu dosyalar doğrudan AXIL Studio'da açılıp Slave Interface Wrapper ile
@@ -13,12 +20,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 
 
 # Register haritasının tek kaynağı: a429/ipmap.py (uygulama ve simülatör de aynısını kullanır)
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from a429 import ipmap  # noqa: E402
+from a429 import presets  # noqa: E402
 
 build_regspec = ipmap.build_regspec
 
@@ -106,6 +115,30 @@ _PK_ENT_PORTS = [
 ]
 
 
+def _rx_preset_const(name: str, p: dict) -> list[str]:
+    par = {0: "C_PAR_NONE", 1: "C_PAR_ODD", 2: "C_PAR_EVEN"}[p["parity_mode"]]
+    body = [f"        {fld:<18} => u16({p[fld]})," for fld, _, _ in presets.RX_FIELDS]
+    return [f"    constant {name} : t_rx_cfg := ("] + body + [f"        {'parity_mode':<18} => {par}", "    );"]
+
+
+def _tx_preset_const(name: str, p: dict) -> list[str]:
+    return [
+        f"    constant {name} : t_tx_cfg := (",
+        f"        pulse_dur => u16({p['pulse_dur']}),",
+        f"        null_dur  => u16({p['null_dur']}),",
+        f"        gap_dur   => u32({p['gap_dur']}),",
+        f"        slp       => '{p['slp']}'",
+        "    );",
+    ]
+
+
+def _pow2_log2(name: str, n: int, lo: int, hi: int) -> int:
+    """n 2'nin kuvveti ve [lo, hi] aralığında olmalı; log2(n) döner."""
+    if n < lo or n > hi or n & (n - 1):
+        raise SystemExit(f"--{name} {n}: 2'nin kuvveti ve {lo}..{hi} aralığında olmalı.")
+    return n.bit_length() - 1
+
+
 def _is_axi_chan(name: str) -> bool:
     """S_AXI_* kanal sinyali mi (saat ve reset hariç)."""
     return name.startswith("S_AXI_") and name not in ("S_AXI_ACLK", "S_AXI_ARESETN")
@@ -120,6 +153,9 @@ def build_top_vhd(
     edepth_log2: int = 8,
     bitdiag_log2: int = 3,
     packed: bool = True,
+    has_bitdiag: bool = True,
+    clk_hz: int = 50_000_000,
+    ram_style: str = "auto",
 ) -> str:
     """AXIL Studio arinc429_axil (AXI4-Lite slave) + arinc429_core (VHDL) top wrapper üretir.
 
@@ -131,6 +167,7 @@ def build_top_vhd(
     if not has_tx:
         has_txbit = False
     n_rx_vec = max(num_rx, 1)
+    pre = presets.hw_presets(clk_hz)
 
     axi_ports: list[tuple[str, str, str]] = [
         ("S_AXI_ACLK", "in", "std_logic"),
@@ -156,8 +193,9 @@ def build_top_vhd(
         ("S_AXI_RRESP", "out", "std_logic_vector(1 downto 0)"),
     ]
     # IP tarafı portları ve bağlantıları a429/ipmap.py'den (AXIL Studio port sırası ve adlandırması)
-    binds = ipmap.port_bindings(num_rx=num_rx, has_tx=has_tx, has_txbit=has_txbit,
-                                wdepth_log2=wdepth_log2, edepth_log2=edepth_log2, bitdiag_log2=bitdiag_log2)
+    binds = ipmap.port_bindings(num_rx=num_rx, has_tx=has_tx, has_txbit=has_txbit, has_bitdiag=has_bitdiag,
+                                clk_hz=clk_hz, wdepth_log2=wdepth_log2, edepth_log2=edepth_log2,
+                                bitdiag_log2=bitdiag_log2)
     comp_ports = axi_ports + [(pn, d, _vhdl_type(w)) for pn, d, w, _ in binds]
 
     if packed:
@@ -187,6 +225,17 @@ def build_top_vhd(
         "--           sinyalleri arinc429_core record portlarına 1-1 bağlanır.",
         "--   REQ-3 : Bu dosya vhdl/scripts/gen_axil_spec.py ile otomatik üretilir;",
         "--           farklı RX kanal sayılarında tek komutla yenilenebilir.",
+        "--   REQ-4 : S_AXI_ARESETN, AXI4 kuralına uygun olarak S_AXI_ACLK'ye senkron",
+        "--           bırakılmış (sistem reset senkronizöründen gelen) reset'tir; AXIL",
+        "--           slave onu doğrudan kullanır. Çekirdek kendi a429_rst_sync'i ile",
+        "--           assert anında (saat olmasa da) tx_high/tx_low'u '00'a çeker.",
+        "--   REQ-5 : Yapılandırma (elle DEĞİŞTİRMEYİN, generator ile yeniden üretin):",
+        f"--             Sistem saati      : {clk_hz} Hz (--clk-hz; HS/LS preset'leri buna göre)",
+        f"--             Word RAM derinliği: {1 << wdepth_log2} (--word-depth)",
+        f"--             Error RAM derinliği: {1 << edepth_log2} (--err-depth)",
+        (f"--             Bit Diagnostic    : {1 << bitdiag_log2} Word (--bitdiag-words)" if has_bitdiag else
+         "--             Bit Diagnostic    : kapalı (--no-bitdiag)"),
+        f"--             RAM stili         : {ram_style} (--ram-style; ram_style / ramstyle / syn_ramstyle)",
         "--------------------------------------------------------------------------------",
         "library ieee;",
         "use ieee.std_logic_1164.all;",
@@ -269,6 +318,12 @@ def build_top_vhd(
         "    signal tb_reg_out    : t_rx_reg_out;",
         f"    signal rx_reg_in     : t_rx_reg_in_arr(0 to {n_rx_vec - 1}) := (others => C_RX_REG_IN_ZERO);",
         f"    signal rx_reg_out    : t_rx_reg_out_arr(0 to {n_rx_vec - 1});",
+        "",
+        f"    -- HS / LS preset'leri: {clk_hz} Hz için a429/presets.py ile hesaplandı (clk sayısı)",
+        *_rx_preset_const("C_IP_RX_PRESET_HS", pre["rx_hs"]),
+        *_rx_preset_const("C_IP_RX_PRESET_LS", pre["rx_ls"]),
+        *_tx_preset_const("C_IP_TX_PRESET_HS", pre["tx_hs"]),
+        *_tx_preset_const("C_IP_TX_PRESET_LS", pre["tx_ls"]),
     ]
     # Kısa adres ara sinyalleri (slice bağlama için)
     ch_list = ([("tb_", "tb_reg_in", "tb_reg_out", True)] if has_txbit else []) + [
@@ -312,6 +367,10 @@ def build_top_vhd(
         "",
         "    u_core : entity work.arinc429_core",
         "        generic map (",
+        "            G_RX_PRESET_HS       => C_IP_RX_PRESET_HS,",
+        "            G_RX_PRESET_LS       => C_IP_RX_PRESET_LS,",
+        "            G_TX_PRESET_HS       => C_IP_TX_PRESET_HS,",
+        "            G_TX_PRESET_LS       => C_IP_TX_PRESET_LS,",
         f"            G_NUM_RX             => {num_rx},",
         f"            G_TX_EN              => {'true' if has_tx else 'false'},",
         f"            G_TXBIT_EN           => {'true' if has_txbit else 'false'},",
@@ -319,8 +378,9 @@ def build_top_vhd(
         f"            G_WORD_DEPTH_LOG2    => {wdepth_log2},",
         f"            G_ERR_DEPTH_LOG2     => {edepth_log2},",
         f"            G_BITDIAG_WORDS_LOG2 => {bitdiag_log2},",
-        "            G_BITDIAG_EN         => true,",
-        "            G_CHK_FIFO_DEPTH     => G_CHK_FIFO_DEPTH",
+        f"            G_BITDIAG_EN         => {'true' if has_bitdiag else 'false'},",
+        "            G_CHK_FIFO_DEPTH     => G_CHK_FIFO_DEPTH,",
+        f'            G_RAM_STYLE          => "{ram_style}"',
         "        )",
         "        port map (",
         "            clk           => S_AXI_ACLK,",
@@ -364,7 +424,19 @@ def main():
     ap.add_argument("--num-rx", type=int, default=1, help="RX kanal sayısı (varsayılan: 1)")
     ap.add_argument("--no-tx", action="store_true", help="TX kanalını kapat")
     ap.add_argument("--no-txbit", action="store_true", help="TX BIT kanalını kapat")
-    ap.add_argument("--clk-hz", type=int, default=50_000_000, help="Sistem clock frekansı (Hz)")
+    ap.add_argument("--clk-hz", type=int, default=50_000_000,
+                    help="Sistem clock frekansı (Hz); HS/LS preset'leri buna göre hesaplanır (varsayılan: 50000000)")
+    ap.add_argument("--word-depth", type=int, default=256,
+                    help="Kanal başına Word RAM derinliği, 2'nin kuvveti 2..65536 (varsayılan: 256)")
+    ap.add_argument("--err-depth", type=int, default=256,
+                    help="Kanal başına Error RAM derinliği, 2'nin kuvveti 2..65536 (varsayılan: 256)")
+    ap.add_argument("--bitdiag-words", type=int, default=8,
+                    help="Bit Diagnostic RAM'de tutulan Word sayısı, 2'nin kuvveti 2..256 (varsayılan: 8)")
+    ap.add_argument("--no-bitdiag", action="store_true", help="Bit Diagnostic RAM'i kapat (CAPS.BITDIAG = 0)")
+    ap.add_argument("--ram-style", default="auto",
+                    help="Log RAM'lerinin stili; Vivado ram_style, Quartus ramstyle ve Synplify/Libero syn_ramstyle "
+                         "attribute'larına birlikte yazılır. Örnek: auto (varsayılan), M10K, MLAB, logic (Quartus), "
+                         "lsram, uram, registers (Libero), block, distributed (Vivado)")
     ap.add_argument("--base", type=lambda s: int(s, 0), default=0x40000000, help="Proje base adresi")
     ap.add_argument("--plain-top", action="store_true",
                     help="Top'u düz S_AXI_* portlarıyla üret (varsayılan: HDL Designer paketli arinc429_axil_pk)")
@@ -373,14 +445,25 @@ def main():
     ap.add_argument("--axil-studio", default="", help="AXIL Studio repo yolu (verilirse easyaxil Verilog dosyaları da üretilir)")
     a = ap.parse_args()
 
-    os.makedirs(a.outdir, exist_ok=True)
-    spec = build_regspec(
-        module=a.module,
+    cfg = dict(
         num_rx=a.num_rx,
         has_tx=not a.no_tx,
         has_txbit=not a.no_txbit,
+        has_bitdiag=not a.no_bitdiag,
         clk_hz=a.clk_hz,
+        wdepth_log2=_pow2_log2("word-depth", a.word_depth, 2, 65536),
+        edepth_log2=_pow2_log2("err-depth", a.err_depth, 2, 65536),
+        bitdiag_log2=_pow2_log2("bitdiag-words", a.bitdiag_words, 2, 256),
     )
+    if not re.fullmatch(r"[A-Za-z0-9_]+", a.ram_style):
+        raise SystemExit(f"--ram-style {a.ram_style!r}: yalnızca harf, rakam ve '_' kullanılabilir.")
+    try:
+        presets.hw_presets(a.clk_hz)       # saat preset alanlarına sığıyor mu (dosya yazmadan önce)
+    except ValueError as e:
+        raise SystemExit(f"--clk-hz {a.clk_hz}: {e}")
+
+    os.makedirs(a.outdir, exist_ok=True)
+    spec = build_regspec(module=a.module, **cfg)
     spec_path = os.path.join(a.outdir, f"{a.module}.regspec.json")
     with open(spec_path, "w", encoding="utf-8") as fh:
         json.dump(spec, fh, indent=2, ensure_ascii=True)
@@ -413,13 +496,7 @@ def main():
     if a.top_vhd:
         os.makedirs(os.path.dirname(os.path.abspath(a.top_vhd)), exist_ok=True)
         with open(a.top_vhd, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(build_top_vhd(
-                module=a.module,
-                num_rx=a.num_rx,
-                has_tx=not a.no_tx,
-                has_txbit=not a.no_txbit,
-                packed=not a.plain_top,
-            ))
+            fh.write(build_top_vhd(module=a.module, packed=not a.plain_top, ram_style=a.ram_style, **cfg))
         print(f"Wrote {a.top_vhd}")
 
     if a.axil_studio:

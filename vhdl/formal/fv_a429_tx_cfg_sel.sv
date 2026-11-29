@@ -21,8 +21,7 @@ module fv_a429_tx_cfg_sel (
 
     a429_tx_cfg_sel dut (
         .clk                  (clk),
-        .rst_n                (rst_n),
-        .soft_rst             (soft_rst),
+        .rst_n                (rst_n & ~soft_rst),   // DUT tek senkron reset girişi
         .tx_busy              (tx_busy),
         .cfg_sel              (cfg_sel),
         .cfg_apply            (cfg_apply),

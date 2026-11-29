@@ -14,8 +14,7 @@ module fv_a429_timestamp (
 
     a429_timestamp dut (
         .clk       (clk),
-        .rst_n     (rst_n),
-        .soft_rst  (soft_rst),
+        .rst_n     (rst_n & ~soft_rst),   // DUT tek senkron reset girişi
         .ts_en     (ts_en),
         .ts_clr    (ts_clr),
         .ts_lsb_rd (ts_lsb_rd),

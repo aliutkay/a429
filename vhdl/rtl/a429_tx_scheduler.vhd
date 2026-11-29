@@ -8,7 +8,7 @@
 --
 -- Gereksinimler:
 --   REQ-1 : Yalnızca enable = '1' (transmitter_en='1' AND msg_sched_en='1' AND
---           sched_en='1') iken çalışır; enable = '0' veya soft_rst = '1'
+--           sched_en='1') iken çalışır; enable = '0' veya rst_n = '0'
 --           durumunda anında SC_IDLE durumuna döner ve yeni tetik üretmez
 --           (hatta devam eden Word kesilmez, Transmitter kendisi tamamlar).
 --   REQ-2 : Başlatıldığında initial_delay > 0 ise tam initial_delay clock
@@ -36,7 +36,6 @@ entity a429_tx_scheduler is
     port (
         clk            : in  std_logic;
         rst_n          : in  std_logic;
-        soft_rst       : in  std_logic;
 
         enable         : in  std_logic;   -- transmitter_en AND msg_sched_en AND sched_en
         tx_busy        : in  std_logic;
@@ -59,20 +58,14 @@ architecture rtl of a429_tx_scheduler is
     signal remain  : unsigned(31 downto 0);  -- kalan tetik sayısı (limited = '1' iken)
 begin
 
-    process (clk, rst_n)
+    process (clk)
         variable v_gap    : unsigned(31 downto 0);
         variable v_remain : unsigned(31 downto 0);
         variable v_fire   : boolean;
     begin
-        if rst_n = '0' then
-            state   <= SC_IDLE;
-            cnt     <= (others => '0');
-            trig_r  <= '0';
-            limited <= '0';
-            remain  <= (others => '0');
-        elsif rising_edge(clk) then
+        if rising_edge(clk) then
             trig_r <= '0';
-            if soft_rst = '1' or enable = '0' then
+            if rst_n = '0' or enable = '0' then
                 state   <= SC_IDLE;
                 cnt     <= (others => '0');
                 limited <= '0';

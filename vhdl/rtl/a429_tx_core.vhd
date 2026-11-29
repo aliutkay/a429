@@ -30,7 +30,7 @@
 --           '0' -> hat override (ext_high/ext_low; "11" = HIGH-Z). Çıkışlar
 --           glitch önlemek için kayıtlıdır (1 clk).
 --   REQ-4 : tx_slp doğrudan aktif TX config'ten (act_cfg.slp) sürülür.
---   REQ-5 : soft_rst = '1' veya rst_n = '0' durumunda tüm alt bloklar ve
+--   REQ-5 : rst_n = '0' (senkron; kanal soft reset'i dahil) durumunda tüm alt bloklar ve
 --           tx_high/tx_low çıkışları sıfırlanır.
 --------------------------------------------------------------------------------
 library ieee;
@@ -41,7 +41,6 @@ entity a429_tx_core is
     port (
         clk            : in  std_logic;
         rst_n          : in  std_logic;
-        soft_rst       : in  std_logic;
 
         -- Aktif TX config
         act_cfg        : in  t_tx_cfg;
@@ -110,7 +109,6 @@ begin
         port map (
             clk            => clk,
             rst_n          => rst_n,
-            soft_rst       => soft_rst,
             enable         => sched_enable,
             tx_busy        => busy_i,
             initial_delay  => initial_delay,
@@ -130,7 +128,6 @@ begin
         port map (
             clk        => clk,
             rst_n      => rst_n,
-            soft_rst   => soft_rst,
             act_cfg    => act_cfg,
             start_trig => wt_start,
             word_in    => mux1_word,
@@ -141,13 +138,10 @@ begin
         );
 
     -- MUX 3: Hat çıkış seçimi (Word Transmitter vs EXT_HIGH/EXT_LOW override, kayıtlı)
-    process (clk, rst_n)
+    process (clk)
     begin
-        if rst_n = '0' then
-            tx_high <= '0';
-            tx_low  <= '0';
-        elsif rising_edge(clk) then
-            if soft_rst = '1' then
+        if rising_edge(clk) then
+            if rst_n = '0' then
                 tx_high <= '0';
                 tx_low  <= '0';
             elsif transmitter_en = '1' then

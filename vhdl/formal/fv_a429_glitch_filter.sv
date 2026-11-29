@@ -13,8 +13,7 @@ module fv_a429_glitch_filter (
 
     a429_glitch_filter dut (
         .clk              (clk),
-        .rst_n            (rst_n),
-        .soft_rst         (soft_rst),
+        .rst_n            (rst_n & ~soft_rst),   // DUT tek senkron reset girişi
         .glitch_size      (glitch_size),
         .rx_high_in       (rx_high_in),
         .rx_low_in        (rx_low_in),

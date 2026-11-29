@@ -72,7 +72,8 @@ begin
             "TX_WORD_CNT=2, word_start=2, word_done=2 olmali");
 
         -- soft_rst
-        soft_rst <= '1'; tick(1); soft_rst <= '0';
+        -- Kanal reseti register'lı: soft_rst bir clk sonra etki eder
+        soft_rst <= '1'; tick(1); soft_rst <= '0'; tick(1);
         chk(unsigned(reg_out.word_cnt) = 0 and reg_out.act_cfg = C_CFG_HS and reg_out.act = C_TX_PRESET_HS,
             "soft_rst TX_WORD_CNT ve Preset'i sifirlamali");
 

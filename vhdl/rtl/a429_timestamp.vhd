@@ -10,7 +10,7 @@
 -- Gereksinimler:
 --   REQ-1 : ts_en = '1' iken her yükselen saat kenarında 64-bit sayaç +1 artar;
 --           ts_en = '0' iken mevcut değerini korur.
---   REQ-2 : soft_rst = '1', ts_clr = '1' veya rst_n = '0' durumunda sayaç,
+--   REQ-2 : ts_clr = '1' veya rst_n = '0' (RST_ALL dahil) durumunda sayaç,
 --           msb_d1 ve msb_latch sıfırlanır.
 --   REQ-3 : Atomik 64-bit okuma: AXIL Studio (easyaxil) TS_LSB okumasından
 --           1 clk sonra ts_lsb_rd = '1' darbesi üretir. 32-bit LSB -> MSB
@@ -26,7 +26,6 @@ entity a429_timestamp is
     port (
         clk       : in  std_logic;
         rst_n     : in  std_logic;
-        soft_rst  : in  std_logic;
         ts_en     : in  std_logic;
         ts_clr    : in  std_logic;
         ts_lsb_rd : in  std_logic;   -- easyaxil o_ts_lsb_rd (okumadan 1 clk sonra '1')
@@ -42,14 +41,10 @@ architecture rtl of a429_timestamp is
     signal msb_latch : std_logic_vector(31 downto 0);
 begin
 
-    process (clk, rst_n)
+    process (clk)
     begin
-        if rst_n = '0' then
-            cnt       <= (others => '0');
-            msb_d1    <= (others => '0');
-            msb_latch <= (others => '0');
-        elsif rising_edge(clk) then
-            if soft_rst = '1' or ts_clr = '1' then
+        if rising_edge(clk) then
+            if rst_n = '0' or ts_clr = '1' then
                 cnt       <= (others => '0');
                 msb_d1    <= (others => '0');
                 msb_latch <= (others => '0');

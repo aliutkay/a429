@@ -13,12 +13,16 @@ architecture sim of tb_a429_tx_word_evt is
     signal sim_done : boolean := false;
     signal ws, wd   : std_logic;
     signal errors   : natural := 0;
+    -- DUT tek senkron reset girişine sahip: kanal seviyesindeki gibi
+    -- soft_rst burada rst_n ile birleştirilir.
+    signal dut_rst_n : std_logic;
 begin
+    dut_rst_n <= rst_n and not soft_rst;
     clk <= not clk after T_CLK / 2 when not sim_done else '0';
 
     dut : entity work.a429_tx_word_evt
         port map (
-            clk => clk, rst_n => rst_n, soft_rst => soft_rst,
+            clk => clk, rst_n => dut_rst_n,
             tx_busy => tx_busy, tx_word_start => ws, tx_word_done => wd
         );
 

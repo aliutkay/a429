@@ -20,8 +20,13 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.a429_pkg.all;
+use work.a429_presets_pkg.all;
 
 entity a429_tx_channel is
+    generic (
+        G_PRESET_HS : t_tx_cfg := C_TX_PRESET_HS;   -- HS preset (clk)
+        G_PRESET_LS : t_tx_cfg := C_TX_PRESET_LS    -- LS preset (clk)
+    );
     port (
         clk           : in  std_logic;
         rst_n         : in  std_logic;
@@ -44,6 +49,7 @@ entity a429_tx_channel is
 end entity a429_tx_channel;
 
 architecture rtl of a429_tx_channel is
+    signal ch_rst_n            : std_logic;   -- rst_n AND NOT soft_rst (register'lı)
     signal act_cfg       : t_tx_cfg;
     signal act_mode      : std_logic_vector(1 downto 0);
     signal busy_i        : std_logic;
@@ -55,11 +61,21 @@ architecture rtl of a429_tx_channel is
     signal r_word_cnt    : unsigned(31 downto 0);
 begin
 
+    -- Kanal reseti (reset almayan tek register): donanım reseti (rst_n, senkron)
+    -- ve kanal yumuşak reseti (soft_rst) burada birleşir. Alt modüller yalnızca
+    -- ch_rst_n'e bakar; reset kanal başına ayrı bir ağdan dağıtılır.
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            ch_rst_n <= rst_n and not soft_rst;
+        end if;
+    end process;
+
     u_cfg : entity work.a429_tx_cfg_sel
+        generic map (G_PRESET_HS => G_PRESET_HS, G_PRESET_LS => G_PRESET_LS)
         port map (
             clk       => clk,
-            rst_n     => rst_n,
-            soft_rst  => soft_rst,
+            rst_n     => ch_rst_n,
             tx_busy   => busy_i,
             cfg_sel   => reg_in.cfg_sel,
             cfg_apply => reg_in.cfg_apply,
@@ -71,8 +87,7 @@ begin
     u_core : entity work.a429_tx_core
         port map (
             clk            => clk,
-            rst_n          => rst_n,
-            soft_rst       => soft_rst,
+            rst_n          => ch_rst_n,
             act_cfg        => act_cfg,
             transmitter_en => reg_in.transmitter_en,
             msg_sched_en   => reg_in.msg_sched_en,
@@ -102,20 +117,17 @@ begin
     u_evt : entity work.a429_tx_word_evt
         port map (
             clk           => clk,
-            rst_n         => rst_n,
-            soft_rst      => soft_rst,
+            rst_n         => ch_rst_n,
             tx_busy       => busy_i,
             tx_word_start => word_start_i,
             tx_word_done  => word_done_i
         );
 
     -- Gönderilen Word sayacı (word_start ile anında artar -> Scheduler Δ TX_WORD_CNT uyumlu)
-    process (clk, rst_n)
+    process (clk)
     begin
-        if rst_n = '0' then
-            r_word_cnt <= (others => '0');
-        elsif rising_edge(clk) then
-            if soft_rst = '1' then
+        if rising_edge(clk) then
+            if ch_rst_n = '0' then
                 r_word_cnt <= (others => '0');
             elsif word_start_i = '1' then
                 r_word_cnt <= r_word_cnt + 1;

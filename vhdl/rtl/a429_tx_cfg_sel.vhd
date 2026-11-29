@@ -8,7 +8,7 @@
 --   shadow -> active kopyalamasını yönetir.
 --
 -- Gereksinimler:
---   REQ-1 : Reset (rst_n = '0') ve soft_rst = '1' sonrasında C_TX_PRESET_HS
+--   REQ-1 : Reset (rst_n = '0', senkron; kanal soft reset'i dahil) sonrasında G_PRESET_HS
 --           (act_mode = "00", SLP = '1') yüklenir ve bekleyen istek temizlenir.
 --   REQ-2 : cfg_apply = '1' gelmeden cfg_sel / cust_cfg değişiklikleri aktif
 --           çıkışları etkilemez (shadow izolasyonu).
@@ -24,10 +24,15 @@ use work.a429_pkg.all;
 use work.a429_presets_pkg.all;
 
 entity a429_tx_cfg_sel is
+    generic (
+        -- HS / LS preset değerleri (clk). Varsayılan: 50 MHz; arinc429_ip
+        -- (gen_axil_spec.py) sistem saatine göre hesaplanmış değerleri geçirir.
+        G_PRESET_HS : t_tx_cfg := C_TX_PRESET_HS;
+        G_PRESET_LS : t_tx_cfg := C_TX_PRESET_LS
+    );
     port (
         clk       : in  std_logic;
         rst_n     : in  std_logic;
-        soft_rst  : in  std_logic;
         tx_busy   : in  std_logic;
         cfg_sel   : in  std_logic_vector(1 downto 0);
         cfg_apply : in  std_logic;
@@ -45,31 +50,25 @@ architecture rtl of a429_tx_cfg_sel is
     signal pend_cust : t_tx_cfg;
 begin
 
-    process (clk, rst_n)
+    process (clk)
         procedure load_cfg(sel : std_logic_vector(1 downto 0); c : t_tx_cfg) is
         begin
             case sel is
                 when C_CFG_LS =>
-                    r_cfg  <= C_TX_PRESET_LS;
+                    r_cfg  <= G_PRESET_LS;
                     r_mode <= C_CFG_LS;
                 when C_CFG_CUSTOM =>
                     r_cfg  <= c;
                     r_mode <= C_CFG_CUSTOM;
                 when others =>
-                    r_cfg  <= C_TX_PRESET_HS;
+                    r_cfg  <= G_PRESET_HS;
                     r_mode <= C_CFG_HS;
             end case;
         end procedure;
     begin
-        if rst_n = '0' then
-            r_cfg     <= C_TX_PRESET_HS;
-            r_mode    <= C_CFG_HS;
-            pend      <= '0';
-            pend_sel  <= C_CFG_HS;
-            pend_cust <= C_TX_CFG_ZERO;
-        elsif rising_edge(clk) then
-            if soft_rst = '1' then
-                r_cfg     <= C_TX_PRESET_HS;
+        if rising_edge(clk) then
+            if rst_n = '0' then
+                r_cfg     <= G_PRESET_HS;
                 r_mode    <= C_CFG_HS;
                 pend      <= '0';
                 pend_sel  <= C_CFG_HS;

@@ -22,8 +22,12 @@
 --   REQ-5 : Aynı clk'de birden fazla kaynaktan hata gelirse code bitleri
 --           OR'lanır (hata kaybı olmaz); addr/data önceliği: 1. FSM,
 --           2. Label filtresi, 3. Word Checker.
---   REQ-6 : clear = '1' veya soft_rst = '1' tüm sayaçları, last_word ve
+--   REQ-6 : clear = '1' veya rst_n = '0' (kanal soft reset'i dahil) tüm sayaçları, last_word ve
 --           wrap bayraklarını sıfırlar.
+--   REQ-7 : RAM yazması olayın (word_valid / bit_valid / hata) geldiği clk'de
+--           kombinasyonel olarak yapılır; geniş ara yazma register'ı yoktur.
+--           Tüm register'lar tek senkron reset kaynağı (rst_n, clear)
+--           kullanır; veri register'ı ts_word_lat reset almaz.
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -40,7 +44,6 @@ entity a429_rx_logger is
     port (
         clk                 : in  std_logic;
         rst_n               : in  std_logic;
-        soft_rst            : in  std_logic;
 
         ts_now              : in  std_logic_vector(63 downto 0);
 
@@ -118,6 +121,20 @@ architecture rtl of a429_rx_logger is
     signal r_err_wrap  : std_logic;
     signal frozen_i    : std_logic;
     signal fsm_err_any : std_logic;
+
+    -- Tek senkron reset/temizleme koşulu (rst_n senkronize edilmiş, aktif-düşük)
+    signal clr_i       : std_logic;
+    signal run_i       : std_logic;   -- kayıt yapılabilir: reset/clear yok ve enable = '1'
+
+    -- Birleştirilmiş hata kaydı alanları (kombinasyonel)
+    signal err_code    : std_logic_vector(15 downto 0);
+    signal err_addr_s  : std_logic_vector(15 downto 0);
+    signal err_data_s  : std_logic_vector(31 downto 0);
+    signal has_err     : std_logic;
+
+    signal word_wr     : std_logic;
+    signal err_wr      : std_logic;
+    signal bit_wr      : std_logic;
 begin
 
     frozen_i    <= freeze or global_freeze;
@@ -125,122 +142,109 @@ begin
                    or err_pulse_glitch or err_pulse_stuck or err_bit_timeout or err_parity;
     rx_err_any  <= fsm_err_any;
 
-    process (clk, rst_n)
-        variable v_code    : std_logic_vector(15 downto 0);
-        variable v_addr    : std_logic_vector(15 downto 0);
-        variable v_data    : std_logic_vector(31 downto 0);
-        variable v_has_err : boolean;
-        variable v_drop    : unsigned(1 downto 0);
-    begin
-        if rst_n = '0' then
-            ts_word_lat <= (others => '0');
-            r_word_cnt  <= (others => '0');
-            r_err_cnt   <= (others => '0');
-            r_drop_cnt  <= (others => '0');
-            r_last_word <= (others => '0');
-            r_word_wrap <= '0';
-            r_err_wrap  <= '0';
-            word_we     <= '0';
-            word_waddr  <= (others => '0');
-            word_wdata  <= (others => '0');
-            err_we      <= '0';
-            err_waddr   <= (others => '0');
-            err_wdata   <= (others => '0');
-            bit_we      <= '0';
-            bit_waddr   <= (others => '0');
-            bit_wdata   <= (others => '0');
-        elsif rising_edge(clk) then
-            word_we <= '0';
-            err_we  <= '0';
-            bit_we  <= '0';
+    clr_i <= (not rst_n) or clear;
+    run_i <= (not clr_i) and enable;
 
-            if soft_rst = '1' or clear = '1' then
+    -- Hata kodu: aynı clk'deki tüm kaynaklar OR'lanır (REQ-5)
+    process (err_bus_fault, err_noise_violation, err_gap_violation, err_bit_early, err_pulse_glitch,
+             err_pulse_stuck, err_bit_timeout, err_parity, chk_mismatch, chk_no_echo, chk_unexpected,
+             err_label_filtered)
+        variable v_code : std_logic_vector(15 downto 0);
+    begin
+        v_code := (others => '0');
+        v_code(C_ERR_BUS_FAULT)       := err_bus_fault;
+        v_code(C_ERR_NOISE_VIOLATION) := err_noise_violation;
+        v_code(C_ERR_GAP_VIOLATION)   := err_gap_violation;
+        v_code(C_ERR_BIT_EARLY)       := err_bit_early;
+        v_code(C_ERR_PULSE_GLITCH)    := err_pulse_glitch;
+        v_code(C_ERR_PULSE_STUCK)     := err_pulse_stuck;
+        v_code(C_ERR_BIT_TIMEOUT)     := err_bit_timeout;
+        v_code(C_ERR_PARITY)          := err_parity;
+        v_code(C_ERR_WORD_MISMATCH)   := chk_mismatch;
+        v_code(C_ERR_NO_ECHO)         := chk_no_echo;
+        v_code(C_ERR_UNEXPECTED_WORD) := chk_unexpected;
+        v_code(C_ERR_LABEL_FILTERED)  := err_label_filtered;
+        err_code <= v_code;
+    end process;
+
+    has_err <= '0' when err_code = x"0000" else '1';
+
+    -- addr/data önceliği: 1. FSM, 2. Label filtresi, 3. Checker (REQ-5)
+    err_addr_s <= err_addr                      when fsm_err_any = '1' else
+                  x"00" & word_data(7 downto 0) when err_label_filtered = '1' else
+                  chk_addr;
+    err_data_s <= err_data  when fsm_err_any = '1' else
+                  word_data when err_label_filtered = '1' else
+                  chk_data;
+
+    -- RAM yazma portları: kaynak sinyaller (decoder / checker çıkışları) zaten
+    -- register'lı olduğundan ara register kullanılmaz; yazma, olayın geldiği
+    -- clk'de doğrudan RAM'e yapılır (adres = o anki sayaç değeri).
+    word_wr <= run_i and word_valid and not frozen_i;
+    err_wr  <= run_i and has_err and not frozen_i;
+    bit_wr  <= run_i and bit_valid and not frozen_i when G_BITDIAG_EN else '0';
+
+    word_we    <= word_wr;
+    word_waddr <= std_logic_vector(r_word_cnt(G_WORD_DEPTH_LOG2 - 1 downto 0));
+    word_wdata <= ts_word_lat & word_data & word_gap_dur & word_gap_err_cnt;
+
+    err_we     <= err_wr;
+    err_waddr  <= std_logic_vector(r_err_cnt(G_ERR_DEPTH_LOG2 - 1 downto 0));
+    err_wdata  <= ts_now & err_code & err_addr_s & err_data_s;
+
+    bit_we     <= bit_wr;
+    bit_waddr  <= std_logic_vector(r_word_cnt(G_BITDIAG_WORDS_LOG2 - 1 downto 0)) & bit_idx;
+    bit_wdata  <= bit_pulse_dur & bit_pulse_err_cnt & bit_null_dur & bit_null_err_cnt;
+
+    -- Sayaçlar ve durum: tek senkron reset kaynağı (clr_i)
+    process (clk)
+        variable v_drop : unsigned(1 downto 0);
+    begin
+        if rising_edge(clk) then
+            if clr_i = '1' then
                 r_word_cnt  <= (others => '0');
                 r_err_cnt   <= (others => '0');
                 r_drop_cnt  <= (others => '0');
                 r_last_word <= (others => '0');
                 r_word_wrap <= '0';
                 r_err_wrap  <= '0';
-                if soft_rst = '1' then
-                    ts_word_lat <= (others => '0');
-                end if;
-            else
-                if word_start = '1' then
-                    ts_word_lat <= ts_now;
-                end if;
+            elsif enable = '1' then
+                v_drop := (others => '0');
 
-                v_code := (others => '0');
-                v_code(C_ERR_BUS_FAULT)       := err_bus_fault;
-                v_code(C_ERR_NOISE_VIOLATION) := err_noise_violation;
-                v_code(C_ERR_GAP_VIOLATION)   := err_gap_violation;
-                v_code(C_ERR_BIT_EARLY)       := err_bit_early;
-                v_code(C_ERR_PULSE_GLITCH)    := err_pulse_glitch;
-                v_code(C_ERR_PULSE_STUCK)     := err_pulse_stuck;
-                v_code(C_ERR_BIT_TIMEOUT)     := err_bit_timeout;
-                v_code(C_ERR_PARITY)          := err_parity;
-                v_code(C_ERR_WORD_MISMATCH)   := chk_mismatch;
-                v_code(C_ERR_NO_ECHO)         := chk_no_echo;
-                v_code(C_ERR_UNEXPECTED_WORD) := chk_unexpected;
-                v_code(C_ERR_LABEL_FILTERED)  := err_label_filtered;
-                v_has_err := (v_code /= x"0000");
-
-                -- Öncelik: 1. FSM, 2. Label filtresi, 3. Checker
-                if fsm_err_any = '1' then
-                    v_addr := err_addr;
-                    v_data := err_data;
-                elsif err_label_filtered = '1' then
-                    v_addr := x"00" & word_data(7 downto 0);
-                    v_data := word_data;
-                else
-                    v_addr := chk_addr;
-                    v_data := chk_data;
-                end if;
-
-                if enable = '1' then
-                    v_drop := (others => '0');
-
-                    -- Word kaydı
-                    if word_valid = '1' then
-                        if frozen_i = '1' then
-                            v_drop := v_drop + 1;
-                        else
-                            word_we     <= '1';
-                            word_waddr  <= std_logic_vector(r_word_cnt(G_WORD_DEPTH_LOG2 - 1 downto 0));
-                            word_wdata  <= ts_word_lat & word_data & word_gap_dur & word_gap_err_cnt;
-                            r_last_word <= word_data;
-                            if r_word_cnt >= to_unsigned((2 ** G_WORD_DEPTH_LOG2) - 1, 32) then
-                                r_word_wrap <= '1';
-                            end if;
-                            r_word_cnt <= r_word_cnt + 1;
+                -- Word kaydı
+                if word_valid = '1' then
+                    if frozen_i = '1' then
+                        v_drop := v_drop + 1;
+                    else
+                        r_last_word <= word_data;
+                        if r_word_cnt >= to_unsigned((2 ** G_WORD_DEPTH_LOG2) - 1, 32) then
+                            r_word_wrap <= '1';
                         end if;
-                    end if;
-
-                    -- Bit Diagnostic kaydı
-                    if G_BITDIAG_EN and bit_valid = '1' and frozen_i = '0' then
-                        bit_we    <= '1';
-                        bit_waddr <= std_logic_vector(r_word_cnt(G_BITDIAG_WORDS_LOG2 - 1 downto 0)) & bit_idx;
-                        bit_wdata <= bit_pulse_dur & bit_pulse_err_cnt & bit_null_dur & bit_null_err_cnt;
-                    end if;
-
-                    -- Error kaydı
-                    if v_has_err then
-                        if frozen_i = '1' then
-                            v_drop := v_drop + 1;
-                        else
-                            err_we    <= '1';
-                            err_waddr <= std_logic_vector(r_err_cnt(G_ERR_DEPTH_LOG2 - 1 downto 0));
-                            err_wdata <= ts_now & v_code & v_addr & v_data;
-                            if r_err_cnt >= to_unsigned((2 ** G_ERR_DEPTH_LOG2) - 1, 32) then
-                                r_err_wrap <= '1';
-                            end if;
-                            r_err_cnt <= r_err_cnt + 1;
-                        end if;
-                    end if;
-
-                    if v_drop /= 0 then
-                        r_drop_cnt <= r_drop_cnt + resize(v_drop, 32);
+                        r_word_cnt <= r_word_cnt + 1;
                     end if;
                 end if;
+
+                -- Error kaydı
+                if has_err = '1' then
+                    if frozen_i = '1' then
+                        v_drop := v_drop + 1;
+                    else
+                        if r_err_cnt >= to_unsigned((2 ** G_ERR_DEPTH_LOG2) - 1, 32) then
+                            r_err_wrap <= '1';
+                        end if;
+                        r_err_cnt <= r_err_cnt + 1;
+                    end if;
+                end if;
+
+                if v_drop /= 0 then
+                    r_drop_cnt <= r_drop_cnt + resize(v_drop, 32);
+                end if;
+            end if;
+
+            -- Word başı zaman damgası: veri register'ı, reset gerekmez (yalnızca
+            -- word_start ile yüklenir ve yalnızca word_valid ile RAM'e yazılır)
+            if clr_i = '0' and word_start = '1' then
+                ts_word_lat <= ts_now;
             end if;
         end if;
     end process;

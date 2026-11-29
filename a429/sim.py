@@ -117,15 +117,23 @@ class SimClient:
         cur = self._regs.get(reg.offset, 0)
         self._regs[reg.offset] = (int(value) & 0xFFFFFFFF) if fe is None else fe.insert(cur, value)
 
+    def _hw_presets(self) -> dict:
+        """HS/LS preset'leri (clk): IP CLK_HZ register'ındaki saate göre, donanımla aynı hesap."""
+        if getattr(self, "_hw_presets_cache", None) is None:
+            from .presets import hw_presets
+            clk = self._get("CLK_HZ") or 50_000_000
+            self._hw_presets_cache = hw_presets(int(clk))
+        return self._hw_presets_cache
+
     def _apply_tx_preset(self, sel: int):
         st = self.rm.field("TX_STATUS", "ACT_CFG")
         if st is not None and "TX_STATUS" in self._off_by_name:
             off = self._off_by_name["TX_STATUS"]
             self._regs[off] = st.insert(self._regs.get(off, 0), sel & 3)
-        presets = {
-            0: {"PULSE_DUR": 250, "NULL_DUR": 250, "GAP_DUR": 2000, "SLP": 1},     # 50 MHz High Speed
-            1: {"PULSE_DUR": 2000, "NULL_DUR": 2000, "GAP_DUR": 16000, "SLP": 0},  # 50 MHz Low Speed
-        }
+        # Donanımla aynı kaynak (a429/presets.py), IP'nin CLK_HZ saatine göre
+        hw = self._hw_presets()
+        presets = {0: {k.upper(): v for k, v in hw["tx_hs"].items()},
+                   1: {k.upper(): v for k, v in hw["tx_ls"].items()}}
         for s in ("PULSE_DUR", "NULL_DUR", "GAP_DUR", "SLP"):
             val = presets[sel][s] if sel in presets else self._get("TX_CUST_" + s)
             self._set("TX_ACT_" + s, val)
@@ -136,18 +144,9 @@ class SimClient:
         if fe is not None and (p + "STATUS") in self._off_by_name:
             off = self._off_by_name[p + "STATUS"]
             self._regs[off] = fe.insert(self._regs.get(off, 0), sel & 3)
-        presets = {
-            0: {  # 50 MHz High Speed preset (a429_presets_pkg.vhd)
-                "GLITCH_FILTER_SIZE": 20, "MIN_PULSE": 81, "MAX_PULSE": 408,
-                "MIN_BIT": 463, "MAX_BIT": 539, "MAX_PULSE_ERR": 8,
-                "MAX_NULL_ERR": 9, "MAX_GAP_ERR": 185, "PARITY_MODE": 1,
-            },
-            1: {  # 50 MHz Low Speed preset
-                "GLITCH_FILTER_SIZE": 245, "MIN_PULSE": 980, "MAX_PULSE": 2915,
-                "MIN_BIT": 3704, "MAX_BIT": 4306, "MAX_PULSE_ERR": 98,
-                "MAX_NULL_ERR": 106, "MAX_GAP_ERR": 1481, "PARITY_MODE": 1,
-            },
-        }
+        hw = self._hw_presets()
+        presets = {0: {k.upper(): v for k, v in hw["rx_hs"].items()},
+                   1: {k.upper(): v for k, v in hw["rx_ls"].items()}}
         for s in ("GLITCH_FILTER_SIZE", "MIN_PULSE", "MAX_PULSE", "MIN_BIT", "MAX_BIT",
                   "MAX_PULSE_ERR", "MAX_NULL_ERR", "MAX_GAP_ERR", "PARITY_MODE"):
             val = presets[sel][s] if sel in presets else self._get(p + "CUST_" + s)
