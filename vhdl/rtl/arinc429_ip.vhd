@@ -1,11 +1,24 @@
 --------------------------------------------------------------------------------
--- Dosya       : arinc429_ip.vhd
--- Standart    : VHDL-93 / VHDL-2008 uyumlu
+-- Dosya    : arinc429_ip.vhd
+-- Standart : VHDL-93 / VHDL-2008
+-- Blok     : ARINC 429 IP üst modülü
 --
--- Amaç:
+-- Görev:
 --   AXIL Studio'nun ürettiği arinc429_axil_pk.v (HDL Designer paketli AXI4-Lite slave,
 --   içinde arinc429_axil.v / ZipCPU easyaxil)
 --   ile saf VHDL arinc429_core çekirdeğini tek üst modülde birleştirir.
+--
+-- Çalışma:
+--   * AXI4-Lite slave her register alanını ayrı bir o_* (yazılan) veya i_*
+--     (okunan) portu olarak verir. Bu dosya bu portları arinc429_core'un
+--     kanal başına record portlarının (tx_reg_in/out, tb_reg_in/out,
+--     rx_reg_in/out) alanlarına birebir bağlar.
+--   * RADDR register'ları RAM derinliği kadar bit genişliğindedir;
+--     record'daki 16 / 8 bitlik alana s_*_raddr ara sinyalleri üzerinden
+--     sıfırla genişletilerek bağlanır.
+--   * HS / LS preset'leri --clk-hz ile verilen sistem saati için
+--     a429/presets.py tarafından hesaplanır ve C_IP_*_PRESET_* sabitleri
+--     olarak çekirdeğe generic ile geçirilir.
 --
 -- Gereksinimler:
 --   REQ-1 : Dış bus arayüzü HDL Designer uyumlu paketli 32-bit AXI4-Lite Slave
@@ -37,24 +50,24 @@ use work.a429_pkg.all;
 
 entity arinc429_ip is
     generic (
-        G_SYNC_STAGES        : positive := 4;
-        G_CHK_FIFO_DEPTH     : positive := 4
+        G_SYNC_STAGES        : positive := 4;   -- alıcı girişi CDC kademe sayısı
+        G_CHK_FIFO_DEPTH     : positive := 4    -- TX BIT checker FIFO derinliği
     );
     port (
         -- AXI4-Lite Slave, HDL Designer paketli (AXIL Studio arinc429_axil_pk)
-        S_AXI_ACLK    : in  std_logic;
-        S_AXI_ARESETN : in  std_logic;
-        SLAVE_AXI_REQ : in  std_logic_vector(110 downto 0);
-        SLAVE_AXI_RSP : out std_logic_vector(40 downto 0);
+        S_AXI_ACLK    : in  std_logic;                        -- IP clock'u (AXI ve ARINC mantığı ortak)
+        S_AXI_ARESETN : in  std_logic;                        -- AXI reset'i, aktif-düşük
+        SLAVE_AXI_REQ : in  std_logic_vector(110 downto 0);   -- paketli AXI4-Lite istek kanalları
+        SLAVE_AXI_RSP : out std_logic_vector(40 downto 0);    -- paketli AXI4-Lite yanıt kanalları
 
         -- Fiziksel ARINC 429 pinleri
-        tx_high       : out std_logic;
-        tx_low        : out std_logic;
-        tx_slp        : out std_logic;
-        txbit_rx_high : in  std_logic := '0';
-        txbit_rx_low  : in  std_logic := '0';
-        rx_high       : in  std_logic_vector(0 downto 0) := (others => '0');
-        rx_low        : in  std_logic_vector(0 downto 0) := (others => '0')
+        tx_high       : out std_logic;                        -- line driver TX1IN
+        tx_low        : out std_logic;                        -- line driver TX0IN
+        tx_slp        : out std_logic;                        -- line driver eğim pini (1: High Speed)
+        txbit_rx_high : in  std_logic := '0';                 -- TX hattını dinleyen alıcının ROUTA'sı
+        txbit_rx_low  : in  std_logic := '0';                 -- TX hattını dinleyen alıcının ROUTB'si
+        rx_high       : in  std_logic_vector(0 downto 0) := (others => '0');   -- RX alıcıları ROUTA
+        rx_low        : in  std_logic_vector(0 downto 0) := (others => '0')    -- RX alıcıları ROUTB
     );
 end entity arinc429_ip;
 
@@ -295,6 +308,7 @@ architecture rtl of arinc429_ip is
 
 begin
 
+    -- RADDR alanlarını record'daki 16 / 8 bitlik alanlara sıfırla genişleterek bağla
     tb_reg_in.word_raddr <= (15 downto 8 => '0') & s_tb_word_raddr;
     tb_reg_in.err_raddr  <= (15 downto 8 => '0') & s_tb_err_raddr;
     tb_reg_in.bit_raddr_word <= (7 downto 3 => '0') & s_tb_bit_widx;
@@ -302,6 +316,7 @@ begin
     rx_reg_in(0).err_raddr  <= (15 downto 8 => '0') & s_rx0_err_raddr;
     rx_reg_in(0).bit_raddr_word <= (7 downto 3 => '0') & s_rx0_bit_widx;
 
+    -- AXI4-Lite slave (AXIL Studio): register dosyası ve RAM okuma strobe'ları
     u_axil : arinc429_axil_pk
         port map (
             S_AXI_ACLK                     => S_AXI_ACLK,
@@ -474,6 +489,7 @@ begin
             SLAVE_AXI_RSP                  => SLAVE_AXI_RSP
         );
 
+    -- ARINC 429 çekirdeği: reset, timestamp, TX, TX BIT ve RX kanalları
     u_core : entity work.arinc429_core
         generic map (
             G_RX_PRESET_HS       => C_IP_RX_PRESET_HS,

@@ -1,23 +1,46 @@
 --------------------------------------------------------------------------------
--- Dosya       : a429_rx_channel.vhd
--- Standart    : VHDL-93 / VHDL-2008 uyumlu
+-- Dosya    : a429_rx_channel.vhd
+-- Standart : VHDL-93 / VHDL-2008
+-- Blok     : RX kanalı
 --
--- Amaç:
---   Tek bir RX veya TX BIT (G_HAS_CHECKER = true) kanalını oluşturur:
---   a429_rx_cfg_sel -> a429_rx_core -> a429_rx_logger -> 3x a429_sdp_ram
---   (+ opsiyonel a429_word_checker) ve otomatik artan RAM okuma pointer'ları.
+-- Görev:
+--   Tek bir alıcı kanalını oluşturur. Aynı entity hem RX kanalları
+--   (G_HAS_CHECKER = false) hem TX BIT kanalı (G_HAS_CHECKER = true) için
+--   kullanılır.
+--
+-- Çalışma:
+--   * Veri yolu: pin -> a429_rx_core (CDC + glitch filtresi + decoder) ->
+--     a429_rx_logger -> üç a429_sdp_ram (Word, Error, Bit Diagnostic).
+--     a429_rx_cfg_sel kanalın aktif config'ini decoder'a ve filtreye verir.
+--   * TX BIT kanalında a429_word_checker, TX'in gönderdiği Word'leri bu
+--     kanalın aldığı Word'lerle karşılaştırır ve hatalarını logger'a verir.
+--   * Kanal reseti: rst_n (core'dan gelen senkron donanım reseti) ve soft_rst
+--     (SOFT_RESET.RXn / TXBIT / RST_ALL) tek bir register'da ch_rst_n olarak
+--     birleşir; tüm alt bloklar yalnızca ch_rst_n'i görür.
+--   * RAM okuma işaretçileri (host tarafı): her RAM için bir işaretçi
+--     (r_*_ptr) vardır.
+--       - *_RADDR yazıldığında (wr_strobe) işaretçi o adrese yüklenir.
+--       - Kaydın son register'ı okunduğunda (rd_strobe) işaretçi dairesel
+--         olarak 1 artar; Bit işaretçisinde {word_idx, bit_idx} birlikte
+--         arttığı için bit 31'den sonra bir sonraki Word'ün bit 0'ına geçilir.
+--       - RAM okuması 1 clock gecikmelidir. İşaretçinin bir sonraki değeri
+--         (next_*_ptr) doğrudan RAM'in raddr girişine verildiği için RAM
+--         çıkışı, işaretçi register'ı güncellendiği clock'ta hazır olur.
+--   * Register okuma eşlemesi: RAM satırları alanlarına bölünerek reg_out
+--     record'una (RD_* register'ları) verilir.
 --
 -- Gereksinimler:
---   REQ-1 : G_HAS_CHECKER = true iken TX BIT Word Checker sentezlenir; false
---           iken checker kaynak harcamaz ve ilgili çıkışlar '0' kalır.
---   REQ-2 : G_BITDIAG_EN = true iken 2^G_BITDIAG_WORDS_LOG2 x 32 satırlık
---           64-bit Bit Diagnostic RAM sentezlenir.
---   REQ-3 : Otomatik artan okuma pointer'ları (Seçenek 2 — wr_strobe + rd_strobe):
---             * *_RADDR yazıldığında (*_raddr_wr='1') pointer o adrese yüklenir.
---             * Kaydın son RD register'ı okunduğunda (*_rd_last='1') pointer
---               dairesel +1 artar (BIT'te bit 31 -> sonraki Word bit 0).
---             * next_*_ptr doğrudan BRAM raddr'a sürülerek 1 clk gecikme gizlenir.
---   REQ-4 : soft_rst veya ctrl_clear okuma pointer'larını da sıfırlar.
+--   REQ-1 : G_HAS_CHECKER = true iken Word Checker sentezlenir; false iken
+--           checker kaynak harcamaz ve ilgili çıkışlar açıkça '0' sürülür.
+--   REQ-2 : G_BITDIAG_EN = true iken 2^G_BITDIAG_WORDS_LOG2 × 32 satırlık
+--           64-bit Bit Diagnostic RAM sentezlenir; false iken okuma '0' döner.
+--   REQ-3 : Otomatik artan okuma işaretçileri (wr_strobe + rd_strobe):
+--             * *_RADDR yazıldığında (*_raddr_wr = '1') işaretçi o adrese yüklenir.
+--             * Kaydın son RD register'ı okunduğunda (*_rd_last = '1') işaretçi
+--               dairesel 1 artar (BIT'te bit 31 -> sonraki Word bit 0).
+--             * next_*_ptr doğrudan RAM raddr'a sürülerek 1 clock gecikme gizlenir.
+--   REQ-4 : Kanal reseti (rst_n / soft_rst) veya CTRL.CLEAR okuma
+--           işaretçilerini de sıfırlar.
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -27,45 +50,46 @@ use work.a429_presets_pkg.all;
 
 entity a429_rx_channel is
     generic (
-        G_PRESET_HS          : t_rx_cfg := C_RX_PRESET_HS;   -- HS preset (clk)
-        G_PRESET_LS          : t_rx_cfg := C_RX_PRESET_LS;   -- LS preset (clk)
-        G_SYNC_STAGES        : positive := 4;
-        G_WORD_DEPTH_LOG2    : positive := 8;
-        G_ERR_DEPTH_LOG2     : positive := 8;
-        G_BITDIAG_WORDS_LOG2 : positive := 3;
-        G_BITDIAG_EN         : boolean  := true;
-        G_HAS_CHECKER        : boolean  := false;
-        G_CHK_FIFO_DEPTH     : positive := 4;
-        G_RAM_STYLE          : string   := "auto"   -- a429_sdp_ram RAM stili (araç attribute'ları)
+        G_PRESET_HS          : t_rx_cfg := C_RX_PRESET_HS;   -- High Speed preset (clk)
+        G_PRESET_LS          : t_rx_cfg := C_RX_PRESET_LS;   -- Low Speed preset (clk)
+        G_SYNC_STAGES        : positive := 4;                -- giriş CDC kademe sayısı
+        G_WORD_DEPTH_LOG2    : positive := 8;                -- Word RAM derinliği (log2)
+        G_ERR_DEPTH_LOG2     : positive := 8;                -- Error RAM derinliği (log2)
+        G_BITDIAG_WORDS_LOG2 : positive := 3;                -- Bit Diagnostic Word sayısı (log2)
+        G_BITDIAG_EN         : boolean  := true;             -- Bit Diagnostic RAM'i sentezle
+        G_HAS_CHECKER        : boolean  := false;            -- Word Checker sentezle (TX BIT kanalı)
+        G_CHK_FIFO_DEPTH     : positive := 4;                -- checker beklenen Word FIFO derinliği
+        G_RAM_STYLE          : string   := "auto"            -- a429_sdp_ram RAM stili (araç attribute'ları)
     );
     port (
-        clk           : in  std_logic;
-        rst_n         : in  std_logic;
-        soft_rst      : in  std_logic;
+        clk           : in  std_logic;                       -- IP clock'u
+        rst_n         : in  std_logic;                       -- senkron donanım reseti, aktif-düşük (core'dan)
+        soft_rst      : in  std_logic;                       -- kanal yumuşak reseti (SOFT_RESET.RXn / TXBIT / RST_ALL)
 
         -- Fiziksel girişler (alıcı entegresi ROUTA / ROUTB)
-        pin_high      : in  std_logic;
-        pin_low       : in  std_logic;
+        pin_high      : in  std_logic;                       -- alıcı ROUTA (asenkron)
+        pin_low       : in  std_logic;                       -- alıcı ROUTB (asenkron)
 
         -- Global sinyaller
-        ts_now        : in  std_logic_vector(63 downto 0);
-        global_freeze : in  std_logic;
+        ts_now        : in  std_logic_vector(63 downto 0);   -- ortak zaman damgası
+        global_freeze : in  std_logic;                       -- GLOBAL_FREEZE: tüm logger'ları dondur
 
         -- Checker için TX olayları (G_HAS_CHECKER = true ise kullanılır)
-        tx_word_start : in  std_logic := '0';
-        tx_word_tx    : in  std_logic_vector(31 downto 0) := (others => '0');
+        tx_word_start : in  std_logic := '0';                -- TX Word göndermeye başladı
+        tx_word_tx    : in  std_logic_vector(31 downto 0) := (others => '0');   -- gönderilen Word
 
-        -- AXIL register arayüzü
-        reg_in        : in  t_rx_reg_in;
-        reg_out       : out t_rx_reg_out
+        -- AXI4-Lite register arayüzü
+        reg_in        : in  t_rx_reg_in;                     -- kanal kontrol / config / RADDR register'ları
+        reg_out       : out t_rx_reg_out                     -- kanal durum / sayaç / RAM okuma register'ları
     );
 end entity a429_rx_channel;
 
 architecture rtl of a429_rx_channel is
-    signal ch_rst_n            : std_logic;   -- rst_n AND NOT soft_rst (register'lı)
-    signal act_cfg             : t_rx_cfg;
-    signal act_mode            : std_logic_vector(1 downto 0);
+    signal ch_rst_n            : std_logic;   -- rst_n AND NOT soft_rst (register'lı kanal reseti)
+    signal act_cfg             : t_rx_cfg;    -- aktif config (cfg_sel -> rx_core, ACT_*)
+    signal act_mode            : std_logic_vector(1 downto 0);   -- aktif mod (STATUS.ACT_CFG)
 
+    -- rx_core -> logger / checker: Word, Bit Diagnostic ve hata olayları
     signal word_start          : std_logic;
     signal word_data           : std_logic_vector(31 downto 0);
     signal word_gap_dur        : std_logic_vector(31 downto 0);
@@ -104,6 +128,7 @@ architecture rtl of a429_rx_channel is
     signal chk_fifo_level      : std_logic_vector(3 downto 0);
     signal chk_fifo_ovf        : std_logic;
 
+    -- RAM portları ve host okuma işaretçileri (r_*_ptr: mevcut, next_*_ptr: bir sonraki)
     signal word_we             : std_logic;
     signal word_waddr          : std_logic_vector(G_WORD_DEPTH_LOG2 - 1 downto 0);
     signal word_wdata          : std_logic_vector(143 downto 0);
@@ -136,6 +161,7 @@ begin
         end if;
     end process;
 
+    -- Aktif config seçimi (HS / LS / Custom, CFG.APPLY ile)
     u_cfg : entity work.a429_rx_cfg_sel
         generic map (G_PRESET_HS => G_PRESET_HS, G_PRESET_LS => G_PRESET_LS)
         port map (
@@ -148,6 +174,7 @@ begin
             act_mode  => act_mode
         );
 
+    -- RX ön ucu: pin -> CDC -> glitch filtresi -> decoder
     u_core : entity work.a429_rx_core
         generic map (
             G_SYNC_STAGES => G_SYNC_STAGES,
@@ -198,6 +225,7 @@ begin
             sync_wait           => reg_out.status_sync_wait
         );
 
+    -- TX BIT Word Checker (yalnızca G_HAS_CHECKER = true)
     gen_checker : if G_HAS_CHECKER generate
         u_chk : entity work.a429_word_checker
             generic map (G_FIFO_DEPTH => G_CHK_FIFO_DEPTH)
@@ -226,6 +254,7 @@ begin
             );
     end generate;
 
+    -- Checker yoksa çıkışları açıkça sıfıra bağla (başlangıç değerine güvenilmez)
     gen_no_checker : if not G_HAS_CHECKER generate
         chk_mismatch   <= '0';
         chk_no_echo    <= '0';
@@ -238,6 +267,7 @@ begin
         chk_fifo_ovf   <= '0';
     end generate;
 
+    -- Kayıt motoru: Word / Error / Bit Diagnostic RAM'lerine yazar, sayaçları tutar
     u_logger : entity work.a429_rx_logger
         generic map (
             G_WORD_DEPTH_LOG2    => G_WORD_DEPTH_LOG2,
@@ -299,8 +329,9 @@ begin
             rx_err_any          => rx_err_any
         );
 
-    -- Otomatik artan okuma pointer'ları (RADDR yazımında yüklenir, son RD register okumasında +1 sarar)
-    -- next_* kombinasyonel olarak BRAM raddr'a verilerek 1 clk gecikme gizlenir
+    -- Otomatik artan okuma işaretçileri: RADDR yazılınca yüklenir, kaydın son RD
+    -- register'ı okununca dairesel 1 artar. next_* kombinasyonel olarak RAM'in
+    -- raddr girişine verilir; böylece RAM'in 1 clock'luk okuma gecikmesi gizlenir.
     next_word_ptr <= unsigned(reg_in.word_raddr(G_WORD_DEPTH_LOG2 - 1 downto 0)) when reg_in.word_raddr_wr = '1' else
                      r_word_ptr + 1                                               when reg_in.word_rd_last = '1' else
                      r_word_ptr;
@@ -314,6 +345,7 @@ begin
                      r_bit_ptr + 1                                                when reg_in.bit_rd_last = '1' else
                      r_bit_ptr;
 
+    -- İşaretçi register'ları (kanal reseti veya CTRL.CLEAR ile sıfırlanır)
     process (clk)
     begin
         if rising_edge(clk) then
@@ -329,6 +361,7 @@ begin
         end if;
     end process;
 
+    -- Word RAM: ts(64) & word(32) & gap(32) & gap_err(16)
     u_word_ram : entity work.a429_sdp_ram
         generic map (G_ADDR_W => G_WORD_DEPTH_LOG2, G_DATA_W => 144, G_RAM_STYLE => G_RAM_STYLE)
         port map (
@@ -340,6 +373,7 @@ begin
             rdata => word_rdata
         );
 
+    -- Error RAM: ts(64) & code(16) & addr(16) & data(32)
     u_err_ram : entity work.a429_sdp_ram
         generic map (G_ADDR_W => G_ERR_DEPTH_LOG2, G_DATA_W => 128, G_RAM_STYLE => G_RAM_STYLE)
         port map (
@@ -351,6 +385,8 @@ begin
             rdata => err_rdata
         );
 
+    -- Bit Diagnostic RAM: pulse(16) & pulse_err(16) & null(16) & null_err(16),
+    -- adres {Word indeksi, bit numarası}
     gen_bit_ram : if G_BITDIAG_EN generate
         u_bit_ram : entity work.a429_sdp_ram
             generic map (G_ADDR_W => G_BITDIAG_WORDS_LOG2 + 5, G_DATA_W => 64, G_RAM_STYLE => G_RAM_STYLE)
@@ -368,7 +404,7 @@ begin
         bit_rdata <= (others => '0');
     end generate;
 
-    -- Register okuma eşlemeleri
+    -- Register okuma eşlemeleri: RAM satırlarının alanları RD_* register'larına
     reg_out.status_act_cfg   <= act_mode;
     reg_out.act              <= act_cfg;
 

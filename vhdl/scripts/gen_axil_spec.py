@@ -108,10 +108,10 @@ _PK_HDR = [
 ]
 _PK_ENT_PORTS = [
     "        -- AXI4-Lite Slave, HDL Designer paketli (AXIL Studio arinc429_axil_pk)",
-    "        S_AXI_ACLK    : in  std_logic;",
-    "        S_AXI_ARESETN : in  std_logic;",
-    f"        SLAVE_AXI_REQ : in  std_logic_vector({_PK_REQ_W - 1} downto 0);",
-    f"        SLAVE_AXI_RSP : out std_logic_vector({_PK_RSP_W - 1} downto 0);",
+    "        S_AXI_ACLK    : in  std_logic;                        -- IP clock'u (AXI ve ARINC mantığı ortak)",
+    "        S_AXI_ARESETN : in  std_logic;                        -- AXI reset'i, aktif-düşük",
+    f"        SLAVE_AXI_REQ : in  std_logic_vector({_PK_REQ_W - 1} downto 0);   -- paketli AXI4-Lite istek kanalları",
+    f"        SLAVE_AXI_RSP : out std_logic_vector({_PK_RSP_W - 1} downto 0);    -- paketli AXI4-Lite yanıt kanalları",
 ]
 
 
@@ -207,14 +207,27 @@ def build_top_vhd(
 
     lines = [
         "--------------------------------------------------------------------------------",
-        "-- Dosya       : arinc429_ip.vhd",
-        "-- Standart    : VHDL-93 / VHDL-2008 uyumlu",
+        "-- Dosya    : arinc429_ip.vhd",
+        "-- Standart : VHDL-93 / VHDL-2008",
+        "-- Blok     : ARINC 429 IP üst modülü",
         "--",
-        "-- Amaç:",
+        "-- Görev:",
         (f"--   AXIL Studio'nun ürettiği {module}_pk.v (HDL Designer paketli AXI4-Lite slave," if packed else
          f"--   AXIL Studio'nun ürettiği {module}.v (AXI4-Lite slave, ZipCPU easyaxil)"),
         *([f"--   içinde {module}.v / ZipCPU easyaxil)"] if packed else []),
         "--   ile saf VHDL arinc429_core çekirdeğini tek üst modülde birleştirir.",
+        "--",
+        "-- Çalışma:",
+        "--   * AXI4-Lite slave her register alanını ayrı bir o_* (yazılan) veya i_*",
+        "--     (okunan) portu olarak verir. Bu dosya bu portları arinc429_core'un",
+        "--     kanal başına record portlarının (tx_reg_in/out, tb_reg_in/out,",
+        "--     rx_reg_in/out) alanlarına birebir bağlar.",
+        "--   * RADDR register'ları RAM derinliği kadar bit genişliğindedir;",
+        "--     record'daki 16 / 8 bitlik alana s_*_raddr ara sinyalleri üzerinden",
+        "--     sıfırla genişletilerek bağlanır.",
+        "--   * HS / LS preset'leri --clk-hz ile verilen sistem saati için",
+        "--     a429/presets.py tarafından hesaplanır ve C_IP_*_PRESET_* sabitleri",
+        "--     olarak çekirdeğe generic ile geçirilir.",
         "--",
         "-- Gereksinimler:",
         *(_PK_HDR if packed else [
@@ -244,8 +257,8 @@ def build_top_vhd(
         "entity arinc429_ip is",
         "    generic (",
         *([] if packed else ["        C_AXI_ADDR_WIDTH     : positive := 32;"]),
-        "        G_SYNC_STAGES        : positive := 4;",
-        "        G_CHK_FIFO_DEPTH     : positive := 4",
+        "        G_SYNC_STAGES        : positive := 4;   -- alıcı girişi CDC kademe sayısı",
+        "        G_CHK_FIFO_DEPTH     : positive := 4    -- TX BIT checker FIFO derinliği",
         "    );",
         "    port (",
         *(_PK_ENT_PORTS if packed else [
@@ -274,13 +287,13 @@ def build_top_vhd(
         ]),
         "",
         "        -- Fiziksel ARINC 429 pinleri",
-        "        tx_high       : out std_logic;",
-        "        tx_low        : out std_logic;",
-        "        tx_slp        : out std_logic;",
-        "        txbit_rx_high : in  std_logic := '0';",
-        "        txbit_rx_low  : in  std_logic := '0';",
-        f"        rx_high       : in  std_logic_vector({n_rx_vec - 1} downto 0) := (others => '0');",
-        f"        rx_low        : in  std_logic_vector({n_rx_vec - 1} downto 0) := (others => '0')",
+        "        tx_high       : out std_logic;                        -- line driver TX1IN",
+        "        tx_low        : out std_logic;                        -- line driver TX0IN",
+        "        tx_slp        : out std_logic;                        -- line driver eğim pini (1: High Speed)",
+        "        txbit_rx_high : in  std_logic := '0';                 -- TX hattını dinleyen alıcının ROUTA'sı",
+        "        txbit_rx_low  : in  std_logic := '0';                 -- TX hattını dinleyen alıcının ROUTB'si",
+        f"        rx_high       : in  std_logic_vector({n_rx_vec - 1} downto 0) := (others => '0');   -- RX alıcıları ROUTA",
+        f"        rx_low        : in  std_logic_vector({n_rx_vec - 1} downto 0) := (others => '0')    -- RX alıcıları ROUTB",
         "    );",
         "end entity arinc429_ip;",
         "",
@@ -338,6 +351,7 @@ def build_top_vhd(
         "",
         "begin",
         "",
+        "    -- RADDR alanlarını record'daki 16 / 8 bitlik alanlara sıfırla genişleterek bağla",
     ]
     for p, rin, _, _ in ch_list:
         lines.append(f"    {rin}.word_raddr <= (15 downto {wdepth_log2} => '0') & s_{p}word_raddr;")
@@ -355,6 +369,7 @@ def build_top_vhd(
 
     lines += [
         "",
+        "    -- AXI4-Lite slave (AXIL Studio): register dosyası ve RAM okuma strobe'ları",
         f"    u_axil : {module}_pk" if packed else f"    u_axil : {module}",
         *([] if packed else ["        generic map (C_AXI_ADDR_WIDTH => C_AXI_ADDR_WIDTH)"]),
         "        port map (",
@@ -365,6 +380,7 @@ def build_top_vhd(
     lines += [
         "        );",
         "",
+        "    -- ARINC 429 çekirdeği: reset, timestamp, TX, TX BIT ve RX kanalları",
         "    u_core : entity work.arinc429_core",
         "        generic map (",
         "            G_RX_PRESET_HS       => C_IP_RX_PRESET_HS,",

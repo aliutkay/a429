@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARINC 429 IP HDL Yapısı</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --panel2: #f0f2f5; --line: #d8dde4; --text: #1c2430; --muted: #5f6b7a;
+  --frame: #8a96a6; --block: #ffffff; --block-head: #e9eef6; --block-stroke: #7d8ba0;
+  --in: #2f6fb5; --out: #2a8a4a; --io: #8a5a2a; --accent: #c77d00; --accent-bg: rgba(255, 176, 32, .18);
+  --wire: #9aa6b5; --sel: #3b6fd9; --badge: #e7ecf3; --code: #f3f5f8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --panel: #1a2029; --panel2: #202835; --line: #2d3746; --text: #e3e8ef; --muted: #96a3b4;
+    --frame: #5c6a7e; --block: #1f2733; --block-head: #283244; --block-stroke: #5d6d84;
+    --in: #6aa8f0; --out: #5cc97f; --io: #d9a066; --accent: #ffb020; --accent-bg: rgba(255, 176, 32, .16);
+    --wire: #4e5b6d; --sel: #7aa2ff; --badge: #2a3445; --code: #151b23;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --panel: #1a2029; --panel2: #202835; --line: #2d3746; --text: #e3e8ef; --muted: #96a3b4;
+  --frame: #5c6a7e; --block: #1f2733; --block-head: #283244; --block-stroke: #5d6d84;
+  --in: #6aa8f0; --out: #5cc97f; --io: #d9a066; --accent: #ffb020; --accent-bg: rgba(255, 176, 32, .16);
+  --wire: #4e5b6d; --sel: #7aa2ff; --badge: #2a3445; --code: #151b23;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; }
+#app { display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line);
+  background: var(--panel); flex-wrap: wrap; }
+header h1 { font-size: 15px; margin: 0; font-weight: 650; white-space: nowrap; }
+#crumbs { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; min-width: 0; flex: 1; }
+#crumbs a { color: var(--sel); cursor: pointer; text-decoration: none; }
+#crumbs a:hover { text-decoration: underline; }
+#crumbs span.sep { color: var(--muted); }
+.tools { display: flex; gap: 6px; align-items: center; }
+button, .btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+  padding: 4px 9px; font: inherit; cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--sel); }
+button.on { background: var(--accent-bg); border-color: var(--accent); }
+input[type=search] { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+  padding: 4px 9px; font: inherit; width: 220px; }
+#main { display: grid; grid-template-columns: 250px 1fr 400px; min-height: 0; }
+#left, #right { background: var(--panel); overflow: auto; min-height: 0; }
+#left { border-right: 1px solid var(--line); padding: 10px 6px; }
+#right { border-left: 1px solid var(--line); padding: 14px 16px 30px; }
+#canvasWrap { position: relative; overflow: hidden; min-height: 0; }
+#svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
+#svg.drag { cursor: grabbing; }
+.hint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 12px; pointer-events: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; opacity: .92; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 6px 6px; }
+.tree { list-style: none; margin: 0; padding-left: 12px; }
+.tree.root { padding-left: 2px; }
+.tree li { margin: 1px 0; }
+.tree .node { display: flex; align-items: baseline; gap: 6px; padding: 2px 6px; border-radius: 5px; cursor: pointer; }
+.tree .node:hover { background: var(--panel2); }
+.tree .node.cur { background: var(--accent-bg); }
+.tree .node .lab { font-weight: 600; }
+.tree .node .ent { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree .tog { width: 12px; color: var(--muted); display: inline-block; }
+.pkglist div { padding: 2px 8px; cursor: pointer; border-radius: 5px; }
+.pkglist div:hover { background: var(--panel2); }
+#right h3 { margin: 0 0 2px; font-size: 17px; }
+#right .sub { color: var(--muted); margin-bottom: 10px; }
+#right h4 { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
+  border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+#right ul { margin: 4px 0; padding-left: 18px; }
+#right ul ul { margin: 2px 0; }
+#right li { margin: 2px 0; }
+#right p { margin: 4px 0; }
+.req { margin: 3px 0; }
+.req b { color: var(--sel); }
+.badge { display: inline-block; background: var(--badge); border-radius: 4px; padding: 0 6px; margin-right: 4px;
+  font-size: 11px; color: var(--muted); }
+.badge.gen { background: var(--accent-bg); color: var(--accent); }
+table { width: 100%; border-collapse: collapse; margin: 4px 0; }
+td, th { text-align: left; vertical-align: top; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+th { font-size: 11px; color: var(--muted); font-weight: 600; }
+td.d { width: 26px; text-align: center; font-weight: 700; }
+td.d.in { color: var(--in); } td.d.out { color: var(--out); } td.d.inout { color: var(--io); }
+tr.grp td { color: var(--muted); font-size: 11px; font-weight: 600; background: var(--panel2); }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--panel2); }
+tr.hl td { background: var(--accent-bg); }
+.cm { color: var(--muted); font-size: 12px; }
+a.lnk { color: var(--sel); cursor: pointer; text-decoration: none; }
+a.lnk:hover { text-decoration: underline; }
+details { margin: 4px 0; } summary { cursor: pointer; color: var(--muted); }
+.endp { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; margin: 4px 0; cursor: pointer; }
+.endp:hover { border-color: var(--accent); }
+.endp .p { color: var(--muted); font-size: 11px; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+/* SVG */
+.frame { fill: none; stroke: var(--frame); stroke-width: 1.2; stroke-dasharray: 6 4; }
+.frameTitle { fill: var(--muted); font-size: 13px; font-weight: 600; }
+.blk rect.body { fill: var(--block); stroke: var(--block-stroke); stroke-width: 1.2; }
+.blk rect.head { fill: var(--block-head); }
+.blk.sel rect.body { stroke: var(--sel); stroke-width: 2.4; }
+.blk.leaf rect.body { stroke-dasharray: none; }
+.blk:hover rect.body { stroke: var(--sel); }
+.blk text { fill: var(--text); }
+.blk .lab { font-weight: 700; font-size: 13px; }
+.blk .ent { font-size: 11.5px; fill: var(--muted); }
+.blk .gen { font-size: 10.5px; fill: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+.blk .gcond { font-size: 10.5px; fill: var(--accent); font-weight: 600; }
+.pin { cursor: pointer; }
+.pin text { font-size: 11px; font-family: ui-monospace, Consolas, monospace; fill: var(--text); }
+.pin text.net { fill: var(--muted); font-size: 10.5px; }
+.pin line { stroke-width: 1.4; }
+.pin.in line { stroke: var(--in); } .pin.out line { stroke: var(--out); } .pin.inout line { stroke: var(--io); }
+.pin.bus line { stroke-width: 3.2; }
+.pin path.tri { stroke: none; }
+.pin.in path.tri { fill: var(--in); } .pin.out path.tri { fill: var(--out); } .pin.inout path.tri { fill: var(--io); }
+.pin:hover text { fill: var(--sel); }
+.pin.hl text { fill: var(--accent); font-weight: 700; }
+.pin.hl line { stroke: var(--accent); filter: drop-shadow(0 0 3px var(--accent)); }
+.pin.hl rect.glow { fill: var(--accent-bg); }
+.pin rect.glow { fill: transparent; }
+.wire { fill: none; stroke: var(--wire); stroke-width: 1; opacity: .7; }
+.wire.hl { stroke: var(--accent); stroke-width: 2.2; opacity: 1; filter: drop-shadow(0 0 3px var(--accent)); }
+.bpin text { font-size: 11.5px; font-family: ui-monospace, Consolas, monospace; fill: var(--text); font-weight: 600; }
+.bpin path { stroke: var(--frame); stroke-width: 1; }
+.bpin.in path { fill: var(--in); } .bpin.out path { fill: var(--out); } .bpin.inout path { fill: var(--io); }
+.bpin.hl text { fill: var(--accent); }
+.bpin.hl path { fill: var(--accent); filter: drop-shadow(0 0 3px var(--accent)); }
+.leafNote { fill: var(--muted); font-size: 12px; }
+@media (max-width: 1100px) { #main { grid-template-columns: 200px 1fr 330px; } }
+@media (max-width: 820px) {
+  #main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  #left { display: none; } #right { max-height: 45vh; border-left: none; border-top: 1px solid var(--line); }
+  input[type=search] { width: 150px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>ARINC 429 IP · HDL Yapısı</h1>
+    <div id="crumbs"></div>
+    <div class="tools">
+      <input type="search" id="q" placeholder="Blok, port veya sinyal ara…" list="qlist" autocomplete="off">
+      <datalist id="qlist"></datalist>
+      <button id="bWires" title="Bu seviyedeki tüm bağlantıları çiz">Tüm bağlantılar</button>
+      <button id="bClear" title="Seçimi temizle (Esc)">Temizle</button>
+      <button id="bFit" title="Diyagramı sığdır">Sığdır</button>
+      <button id="bTheme" title="Tema">◐</button>
+    </div>
+  </header>
+  <div id="main">
+    <aside id="left">
+      <h2>Hiyerarşi</h2>
+      <div id="tree"></div>
+      <h2>Paketler</h2>
+      <div id="pkgs" class="pkglist"></div>
+    </aside>
+    <div id="canvasWrap">
+      <svg id="svg"><g id="vp"></g></svg>
+      <div class="hint">Bloğa tıkla: açıklama · çift tıkla: içine gir · porta tıkla: bağlı sinyalleri izle · tekerlek: yakınlaştır · sürükle: kaydır</div>
+    </div>
+    <aside id="right"></aside>
+  </div>
+</div>
+<script>
+"use strict";
+const M = /*__MODEL__*/null;
+const GENERATED = "__GENERATED__";
+const NS = "http://www.w3.org/2000/svg";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ENT = M.entities;
+const RECORDS = {};
+for (const p of Object.values(M.packages)) for (const r of Object.values(p.records)) RECORDS[r.name] = { ...r, pkg: p.name };
+
+// ---------------------------------------------------------------------------------------------
+// Hiyerarşi ağacı (örnek yolları)
+// ---------------------------------------------------------------------------------------------
+const NODES = {};
+function instKey(inst) { return (inst.gen ? inst.gen + "." : "") + inst.label; }
+function buildNode(entity, path, label, parent, inst) {
+  const n = { path, label, entity, parent, inst, children: [] };
+  NODES[path] = n;
+  const e = ENT[entity];
+  if (e && e.arch) for (const ci of e.arch.instances) {
+    if (!ENT[ci.entity]) continue;
+    n.children.push(buildNode(ci.entity, path + "/" + instKey(ci), instKey(ci), n, ci));
+  }
+  return n;
+}
+const ROOT = buildNode(M.top, M.top, M.top, null, null);
+
+// ---------------------------------------------------------------------------------------------
+// Sinyal yolları ve bağlantı uyumu
+// ---------------------------------------------------------------------------------------------
+function segs(ref) {
+  const out = []; let i = 0; const s = ref.replace(/\s+/g, "");
+  while (i < s.length) {
+    if (s[i] === ".") { i++; continue; }
+    if (s[i] === "(") { let d = 0, j = i; for (; j < s.length; j++) { if (s[j] === "(") d++; else if (s[j] === ")") { d--; if (!d) break; } }
+      out.push(s.slice(i, j + 1).toLowerCase()); i = j + 1; continue; }
+    const m = /^[A-Za-z_]\w*/.exec(s.slice(i)); if (!m) { i++; continue; }
+    out.push(m[0].toLowerCase()); i += m[0].length;
+  }
+  return out;
+}
+const isIdx = (t) => t[0] === "(";
+const numIdx = (t) => /^\(\d+\)$/.test(t);
+function compat(a, b) {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    if (a[i] === b[i]) continue;
+    if (isIdx(a[i]) && isIdx(b[i]) && !(numIdx(a[i]) && numIdx(b[i]))) continue;   // döngü indeksi / aralık: joker
+    return false;
+  }
+  return true;
+}
+const segStr = (sg) => sg.map((t, i) => (isIdx(t) || i === 0 ? t : "." + t)).join("");
+
+// Bir (örnek yolu, sinyal yolu) noktasından başlayarak hiyerarşi boyunca aynı neti izler
+function trace(path, ref) {
+  const hl = {};            // görünüm yolu -> Set(pin anahtarı)
+  const endpoints = [];     // tüm uçlar
+  const related = [];       // aynı seviyedeki atamalar (sürücü / yük)
+  const signals = [];
+  const seen = new Set();
+  const q = [[path, ref]];
+  const mark = (p, key) => { (hl[p] = hl[p] || new Set()).add(key); };
+  while (q.length) {
+    const [p, r] = q.shift();
+    const k = p + "|" + r.join("");
+    if (seen.has(k)) continue; seen.add(k);
+    const node = NODES[p]; if (!node) continue;
+    const e = ENT[node.entity]; const arch = e.arch;
+    // Bloğun kendi portu
+    const bp = (e.ports || []).find((x) => x.name.toLowerCase() === r[0]);
+    if (bp) {
+      mark(p, "::" + bp.name);
+      endpoints.push({ path: p, key: "::" + bp.name, inst: node.label, entity: node.entity, port: bp, sub: segStr(r.slice(1)) });
+      if (node.parent && node.inst) {
+        const pm = node.inst.ports.find((x) => x.formal.toLowerCase() === bp.name.toLowerCase());
+        if (pm) for (const a of pm.refs) q.push([node.parent.path, segs(a).concat(r.slice(1))]);
+      }
+    }
+    if (!arch) continue;
+    const sig = arch.signals.find((x) => x.name.toLowerCase() === r[0]);
+    if (sig) signals.push({ path: p, entity: node.entity, sig, sub: segStr(r.slice(1)) });
+    // Alt blokların portları
+    for (const inst of arch.instances) {
+      if (!ENT[inst.entity]) continue;
+      for (const pm of inst.ports) {
+        for (const a of pm.refs) {
+          const sa = segs(a);
+          if (!compat(r, sa)) continue;
+          mark(p, instKey(inst) + "::" + pm.formal);
+          const cref = [pm.formal.toLowerCase()].concat(r.length > sa.length ? r.slice(sa.length) : []);
+          q.push([p + "/" + instKey(inst), cref]);
+        }
+      }
+    }
+    // Aynı seviyedeki atamalar (tek adım; izlemeye dahil edilmez)
+    for (const as of arch.assigns) {
+      const drv = as.lhs_refs.some((x) => compat(r, segs(x)));
+      const ld = as.rhs_refs.some((x) => compat(r, segs(x)));
+      if (drv || ld) related.push({ path: p, entity: node.entity, as, role: drv ? "sürücü" : "yük" });
+    }
+  }
+  // tekrarları ayıkla
+  const uniq = (arr, f) => { const s = new Set(); return arr.filter((x) => { const k = f(x); if (s.has(k)) return false; s.add(k); return true; }); };
+  return { hl, endpoints: uniq(endpoints, (x) => x.path + x.key), related: uniq(related, (x) => x.path + x.as.line + x.role), signals: uniq(signals, (x) => x.path + x.sig.name), seed: { path, ref } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Durum
+// ---------------------------------------------------------------------------------------------
+const S = { view: ROOT.path, selBlock: null, net: null, allWires: false, zoom: { x: 30, y: 30, k: 1 }, pinPos: {} };
+
+// ---------------------------------------------------------------------------------------------
+// Diyagram
+// ---------------------------------------------------------------------------------------------
+const PIN_H = 17, HEAD_H = 34, CHAR_W = 6.7, GEN_H = 13;
+function el(tag, attrs, parent) { const x = document.createElementNS(NS, tag); for (const k in attrs) x.setAttribute(k, attrs[k]); if (parent) parent.appendChild(x); return x; }
+function txt(parent, x, y, s, cls, anchor) { const t = el("text", { x, y, class: cls || "", "text-anchor": anchor || "start" }, parent); t.textContent = s; return t; }
+const isBus = (t) => /record|_cfg|reg_in|reg_out|_arr|t_/.test(t) && !/std_logic(_vector)?\b/.test(t) || /^t_/.test(t);
+function widthLabel(type) {
+  const m = /\((\d+)\s+downto\s+(\d+)\)/.exec(type); if (m) return `[${m[1]}:${m[2]}]`;
+  if (/downto/.test(type)) return "[…]"; return "";
+}
+function shortTxt(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
+
+function blockGeom(entName, inst) {
+  const e = ENT[entName];
+  const ports = e.ports || [];
+  const ins = ports.filter((p) => p.dir !== "out"), outs = ports.filter((p) => p.dir === "out");
+  const gens = inst ? (inst.generics || []) : [];
+  const maxIn = Math.max(0, ...ins.map((p) => p.name.length + widthLabel(p.type).length));
+  const maxOut = Math.max(0, ...outs.map((p) => p.name.length + widthLabel(p.type).length));
+  const title = Math.max((inst ? instKey(inst) : entName).length * 7.6, entName.length * 6.6) + 30;
+  const genW = Math.max(0, ...gens.map((g) => (g.formal + " = " + g.actual).length)) * 6.1 + 20;
+  const w = Math.max(220, (maxIn + maxOut) * CHAR_W + 70, title, Math.min(genW, 420));
+  const gh = gens.length ? gens.length * GEN_H + 6 : 0;
+  const cond = inst && inst.gen_conds && inst.gen_conds.length ? 14 : 0;
+  const rows = Math.max(ins.length, outs.length, 1);
+  return { w, h: HEAD_H + cond + gh + rows * PIN_H + 12, ins, outs, gens, gh, cond };
+}
+
+function render() {
+  const vp = $("#vp"); vp.innerHTML = ""; S.pinPos = {};
+  const node = NODES[S.view]; const e = ENT[node.entity];
+  const hl = S.net ? (S.net.hl[S.view] || new Set()) : new Set();
+  const insts = (e.arch && e.arch.instances.filter((i) => ENT[i.entity])) || [];
+  const wires = el("g", {}, vp);
+  const body = el("g", {}, vp);
+  if (!insts.length) { renderLeaf(body, node, e, hl); applyZoom(); return; }
+
+  // Katmanlama: bir örneğin çıkışının bağlı olduğu sonraki örnekler sağa
+  const geo = insts.map((i) => blockGeom(i.entity, i));
+  const outRefs = insts.map((i) => i.ports.filter((p) => (ENT[i.entity].ports.find((x) => x.name === p.formal) || {}).dir === "out").flatMap((p) => p.refs.map(segs)));
+  const inRefs = insts.map((i) => i.ports.filter((p) => (ENT[i.entity].ports.find((x) => x.name === p.formal) || {}).dir !== "out").flatMap((p) => p.refs.map(segs)));
+  const layer = insts.map(() => 0);
+  for (let it = 0; it < insts.length; it++) for (let a = 0; a < insts.length; a++) for (let b = a + 1; b < insts.length; b++) {
+    const conn = outRefs[a].some((x) => inRefs[b].some((y) => compat(x, y) && x[0] !== "clk"));
+    if (conn) layer[b] = Math.max(layer[b], layer[a] + 1);
+  }
+  const ncol = Math.max(...layer) + 1;
+  const colW = []; for (let c = 0; c < ncol; c++) colW[c] = Math.max(...geo.filter((_, i) => layer[i] === c).map((g) => g.w), 0);
+
+  // Sınır portları
+  const bIns = (e.ports || []).filter((p) => p.dir !== "out"), bOuts = (e.ports || []).filter((p) => p.dir === "out");
+  const bInW = Math.max(60, ...bIns.map((p) => p.name.length * 7.2)) + 30;
+  const NET_GAP = 190;
+  const x0 = bInW + NET_GAP;
+  const colX = []; let x = x0; for (let c = 0; c < ncol; c++) { colX[c] = x; x += colW[c] + NET_GAP * 2 - 40; }
+  const rightX = x - NET_GAP + 60;
+  const colY = Array(ncol).fill(60);
+  const pos = insts.map((_, i) => { const c = layer[i]; const y = colY[c]; colY[c] += geo[i].h + 36; return { x: colX[c], y }; });
+  const innerH = Math.max(...colY, 60 + Math.max(bIns.length, bOuts.length) * 22) + 20;
+  const frameW = rightX + 160;
+  el("rect", { x: 0, y: 0, width: frameW, height: innerH, rx: 8, class: "frame" }, body);
+  txt(body, 14, 22, `${node.label} : ${node.entity}`, "frameTitle");
+
+  bIns.forEach((p, k) => drawBPin(body, node, p, 0, 56 + k * 22, "in", hl));
+  bOuts.forEach((p, k) => drawBPin(body, node, p, frameW, 56 + k * 22, "out", hl));
+  insts.forEach((inst, i) => drawBlock(body, node, inst, geo[i], pos[i].x, pos[i].y, hl));
+  drawWires(wires, node, insts, hl);
+  applyZoom();
+}
+
+function drawBPin(g, node, p, x, y, side, hl) {
+  const key = "::" + p.name;
+  const cls = "bpin " + (p.dir || "in") + (hl.has(key) ? " hl" : "");
+  const gg = el("g", { class: cls, "data-key": key }, g);
+  if (side === "in") {
+    el("path", { d: `M${x} ${y - 6} L${x + 14} ${y - 6} L${x + 20} ${y} L${x + 14} ${y + 6} L${x} ${y + 6} Z` }, gg);
+    txt(gg, x + 26, y + 4, p.name + " " + widthLabel(p.type));
+    S.pinPos[key] = { x: x + 20, y, side: "src" };
+  } else {
+    el("path", { d: `M${x} ${y - 6} L${x - 14} ${y - 6} L${x - 20} ${y} L${x - 14} ${y + 6} L${x} ${y + 6} Z` }, gg);
+    txt(gg, x - 26, y + 4, widthLabel(p.type) + " " + p.name, "", "end");
+    S.pinPos[key] = { x: x - 20, y, side: "dst" };
+  }
+  const t = el("title", {}, gg); t.textContent = `${p.name} : ${p.dir} ${p.type}${p.comment ? "\n" + p.comment : ""}`;
+  gg.addEventListener("click", (ev) => { ev.stopPropagation(); selectNet(node.path, [p.name.toLowerCase()]); });
+}
+
+function drawBlock(g, node, inst, geo, x, y, hl) {
+  const key = instKey(inst);
+  const child = NODES[node.path + "/" + key];
+  const leaf = !(ENT[inst.entity].arch && ENT[inst.entity].arch.instances.some((i) => ENT[i.entity]));
+  const bg = el("g", { class: "blk" + (S.selBlock === child.path ? " sel" : "") + (leaf ? " leaf" : ""), transform: `translate(${x},${y})` }, g);
+  el("rect", { class: "body", width: geo.w, height: geo.h, rx: 6 }, bg);
+  el("rect", { class: "head", x: 1, y: 1, width: geo.w - 2, height: HEAD_H + geo.cond + geo.gh - 2, rx: 5 }, bg);
+  txt(bg, 10, 16, key, "lab");
+  txt(bg, 10, 29, inst.entity + (ENT[inst.entity].external ? "  (Verilog)" : ""), "ent");
+  let yy = HEAD_H;
+  if (geo.cond) { txt(bg, 10, yy + 8, inst.gen_conds.map((c) => `${c.kind} ${c.cond}`).join(" · "), "gcond"); yy += geo.cond; }
+  geo.gens.forEach((gm, k) => txt(bg, 10, yy + 10 + k * GEN_H, shortTxt(`${gm.formal} = ${gm.actual}`, Math.floor((geo.w - 20) / 6.1)), "gen"));
+  const py0 = HEAD_H + geo.cond + geo.gh + 14;
+  const conn = {}; for (const pm of inst.ports) conn[pm.formal.toLowerCase()] = pm.actual;
+  const drawPin = (p, k, side) => {
+    const pk = key + "::" + p.name;
+    const yv = py0 + k * PIN_H;
+    const bus = isBus(p.type);
+    const pg = el("g", { class: `pin ${p.dir}${bus ? " bus" : ""}${hl.has(pk) ? " hl" : ""}`, "data-key": pk }, bg);
+    const act = conn[p.name.toLowerCase()] ?? "";
+    if (side === "L") {
+      el("rect", { class: "glow", x: -170, y: yv - 9, width: 170 + p.name.length * CHAR_W + 60, height: PIN_H - 1, rx: 3 }, pg);
+      el("line", { x1: -26, y1: yv, x2: 0, y2: yv }, pg);
+      el("path", { class: "tri", d: `M0 ${yv - 4} L6 ${yv} L0 ${yv + 4} Z` }, pg);
+      txt(pg, 10, yv + 4, p.name + (widthLabel(p.type) ? " " + widthLabel(p.type) : ""));
+      if (act) txt(pg, -30, yv + 3.5, shortTxt(act, 26), "net", "end");
+      S.pinPos[pk] = { x: x - 26, y: y + yv, side: "dst" };
+    } else {
+      el("rect", { class: "glow", x: geo.w - p.name.length * CHAR_W - 60, y: yv - 9, width: p.name.length * CHAR_W + 230, height: PIN_H - 1, rx: 3 }, pg);
+      el("line", { x1: geo.w, y1: yv, x2: geo.w + 26, y2: yv }, pg);
+      el("path", { class: "tri", d: `M${geo.w} ${yv - 4} L${geo.w + 6} ${yv} L${geo.w} ${yv + 4} Z` }, pg);
+      txt(pg, geo.w - 10, yv + 4, (widthLabel(p.type) ? widthLabel(p.type) + " " : "") + p.name, "", "end");
+      if (act) txt(pg, geo.w + 30, yv + 3.5, shortTxt(act, 26), "net");
+      S.pinPos[pk] = { x: x + geo.w + 26, y: y + yv, side: "src" };
+    }
+    const t = el("title", {}, pg); t.textContent = `${p.name} : ${p.dir} ${p.type}\nbağlantı: ${act || "(bağlı değil)"}${p.comment ? "\n" + p.comment : ""}`;
+    pg.addEventListener("click", (ev) => { ev.stopPropagation(); selectNet(child.path, [p.name.toLowerCase()]); });
+  };
+  geo.ins.forEach((p, k) => drawPin(p, k, "L"));
+  geo.outs.forEach((p, k) => drawPin(p, k, "R"));
+  bg.addEventListener("click", (ev) => { ev.stopPropagation(); S.selBlock = child.path; render(); panelBlock(child); });
+  bg.addEventListener("dblclick", (ev) => { ev.stopPropagation(); go(child.path); });
+}
+
+function renderLeaf(g, node, e, hl) {
+  // Yaprak blok: kendi sembolü (portları çerçeve kenarında) ve iç process'ler
+  const fake = { label: node.label, entity: node.entity, generics: (node.inst && node.inst.generics) || [], ports: (node.inst && node.inst.ports) || [], gen_conds: [] };
+  const geo = blockGeom(node.entity, fake);
+  const bx = 260, by = 50;
+  const bg = el("g", { class: "blk sel", transform: `translate(${bx},${by})` }, g);
+  el("rect", { class: "body", width: geo.w, height: geo.h, rx: 6 }, bg);
+  el("rect", { class: "head", x: 1, y: 1, width: geo.w - 2, height: HEAD_H + geo.gh - 2, rx: 5 }, bg);
+  txt(bg, 10, 16, node.label, "lab");
+  txt(bg, 10, 29, node.entity + (e.external ? "  (Verilog)" : ""), "ent");
+  geo.gens.forEach((gm, k) => txt(bg, 10, HEAD_H + 10 + k * GEN_H, shortTxt(`${gm.formal} = ${gm.actual}`, Math.floor((geo.w - 20) / 6.1)), "gen"));
+  const py0 = HEAD_H + geo.gh + 14;
+  const draw = (p, k, side) => {
+    const key = "::" + p.name; const yv = py0 + k * PIN_H; const bus = isBus(p.type);
+    const pg = el("g", { class: `pin ${p.dir}${bus ? " bus" : ""}${hl.has(key) ? " hl" : ""}` }, bg);
+    if (side === "L") {
+      el("rect", { class: "glow", x: -200, y: yv - 9, width: 200 + p.name.length * CHAR_W + 60, height: PIN_H - 1, rx: 3 }, pg);
+      el("line", { x1: -40, y1: yv, x2: 0, y2: yv }, pg); el("path", { class: "tri", d: `M0 ${yv - 4} L6 ${yv} L0 ${yv + 4} Z` }, pg);
+      txt(pg, 10, yv + 4, p.name + (widthLabel(p.type) ? " " + widthLabel(p.type) : ""));
+      txt(pg, -46, yv + 3.5, shortTxt(p.type, 30), "net", "end");
+    } else {
+      el("rect", { class: "glow", x: geo.w - p.name.length * CHAR_W - 60, y: yv - 9, width: p.name.length * CHAR_W + 260, height: PIN_H - 1, rx: 3 }, pg);
+      el("line", { x1: geo.w, y1: yv, x2: geo.w + 40, y2: yv }, pg); el("path", { class: "tri", d: `M${geo.w} ${yv - 4} L${geo.w + 6} ${yv} L${geo.w} ${yv + 4} Z` }, pg);
+      txt(pg, geo.w - 10, yv + 4, (widthLabel(p.type) ? widthLabel(p.type) + " " : "") + p.name, "", "end");
+      txt(pg, geo.w + 46, yv + 3.5, shortTxt(p.type, 30), "net");
+    }
+    const t = el("title", {}, pg); t.textContent = `${p.name} : ${p.dir} ${p.type}${p.comment ? "\n" + p.comment : ""}`;
+    pg.addEventListener("click", (ev) => { ev.stopPropagation(); selectNet(node.path, [p.name.toLowerCase()]); });
+  };
+  geo.ins.forEach((p, k) => draw(p, k, "L")); geo.outs.forEach((p, k) => draw(p, k, "R"));
+  const procs = (e.arch && e.arch.processes) || [];
+  let yy = by + geo.h + 34;
+  if (procs.length) txt(g, bx, yy, `İç yapı: ${procs.length} process, ${(e.arch.signals || []).length} iç sinyal, ${(e.arch.assigns || []).filter((a) => a.kind === "comb").length} eşzamanlı atama (ayrıntılar sağ panelde)`, "leafNote");
+  if (e.external) txt(g, bx, yy, "Harici blok (AXIL Studio tarafından üretilen Verilog). Port açıklamaları register haritasından alınır.", "leafNote");
+  bg.addEventListener("click", (ev) => { ev.stopPropagation(); panelBlock(node); });
+}
+
+function drawWires(g, node, insts, hl) {
+  const pins = Object.keys(S.pinPos);
+  const groups = [];
+  if (S.allWires) {
+    // Bu seviyedeki her net: uyumlu referanslı pinleri grupla
+    const e = ENT[node.entity];
+    const items = [];
+    for (const p of e.ports || []) items.push({ key: "::" + p.name, refs: [[p.name.toLowerCase()]] });
+    for (const inst of insts) for (const pm of inst.ports) items.push({ key: instKey(inst) + "::" + pm.formal, refs: pm.refs.map(segs) });
+    const parent = items.map((_, i) => i);
+    const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++) {
+      if (items[a].refs.some((x) => items[b].refs.some((y) => compat(x, y) && x[0] !== "clk"))) parent[find(a)] = find(b);
+    }
+    const m = {}; items.forEach((it, i) => { (m[find(i)] = m[find(i)] || []).push(it.key); });
+    for (const k in m) if (m[k].length > 1) groups.push({ keys: m[k], hl: false });
+  }
+  if (hl.size) groups.push({ keys: [...hl], hl: true });
+  for (const gr of groups) {
+    const pts = gr.keys.map((k) => S.pinPos[k]).filter(Boolean);
+    const src = pts.filter((p) => p.side === "src"), dst = pts.filter((p) => p.side === "dst");
+    const from = src.length ? src : pts.slice(0, 1);
+    const to = src.length ? dst : pts.slice(1);
+    for (const a of from) for (const b of to) {
+      const xm = a.x + Math.max(20, (b.x - a.x) / 2);
+      const d = b.x > a.x + 30 ? `M${a.x} ${a.y} H${xm} V${b.y} H${b.x}` : `M${a.x} ${a.y} H${a.x + 24} V${(a.y + b.y) / 2} H${b.x - 24} V${b.y} H${b.x}`;
+      el("path", { d, class: "wire" + (gr.hl ? " hl" : "") }, g);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Yakınlaştırma / kaydırma
+// ---------------------------------------------------------------------------------------------
+function applyZoom() { $("#vp").setAttribute("transform", `translate(${S.zoom.x},${S.zoom.y}) scale(${S.zoom.k})`); }
+function fit() {
+  const svg = $("#svg"), vp = $("#vp"); const bb = vp.getBBox(); if (!bb.width) return;
+  const W = svg.clientWidth, H = svg.clientHeight;
+  const k = Math.min(W / (bb.width + 60), H / (bb.height + 60), 1.4);
+  S.zoom = { k, x: (W - bb.width * k) / 2 - bb.x * k, y: Math.max(16, (H - bb.height * k) / 2 - bb.y * k) };
+  if (bb.height * k > H) S.zoom.y = 16 - bb.y * k;
+  applyZoom();
+}
+(() => {
+  const svg = $("#svg"); let drag = null;
+  svg.addEventListener("wheel", (ev) => {
+    ev.preventDefault(); const r = svg.getBoundingClientRect(); const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    const f = Math.exp(-ev.deltaY * 0.0015); const k = Math.min(4, Math.max(0.08, S.zoom.k * f));
+    S.zoom.x = mx - (mx - S.zoom.x) * (k / S.zoom.k); S.zoom.y = my - (my - S.zoom.y) * (k / S.zoom.k); S.zoom.k = k; applyZoom();
+  }, { passive: false });
+  svg.addEventListener("mousedown", (ev) => { drag = { x: ev.clientX, y: ev.clientY, zx: S.zoom.x, zy: S.zoom.y, moved: false }; svg.classList.add("drag"); });
+  window.addEventListener("mousemove", (ev) => { if (!drag) return; const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; S.zoom.x = drag.zx + dx; S.zoom.y = drag.zy + dy; applyZoom(); });
+  window.addEventListener("mouseup", () => { if (drag) svg.classList.remove("drag"); setTimeout(() => (drag = null), 0); });
+  svg.addEventListener("click", () => { if (drag && drag.moved) return; S.selBlock = null; render(); panelView(); });
+})();
+
+// ---------------------------------------------------------------------------------------------
+// Gezinme ve seçim
+// ---------------------------------------------------------------------------------------------
+function go(path, keepNet = true) {
+  if (!NODES[path]) return;
+  S.view = path; S.selBlock = null; if (!keepNet) S.net = null;
+  renderCrumbs(); renderTree(); render(); fit();
+  if (S.net) panelNet(); else panelView();
+  try { history.replaceState(null, "", "#" + encodeURIComponent(path)); } catch (e) {}
+}
+function selectNet(path, ref) { S.net = trace(path, ref); render(); panelNet(); }
+function clearSel() { S.net = null; S.selBlock = null; render(); panelView(); }
+
+function renderCrumbs() {
+  const c = $("#crumbs"); c.innerHTML = ""; const parts = []; let n = NODES[S.view];
+  while (n) { parts.unshift(n); n = n.parent; }
+  parts.forEach((p, i) => {
+    if (i) { const s = document.createElement("span"); s.className = "sep"; s.textContent = "›"; c.appendChild(s); }
+    const a = document.createElement("a"); a.textContent = p.label; a.title = p.entity; a.onclick = () => go(p.path); c.appendChild(a);
+  });
+}
+const OPEN = new Set([ROOT.path]);
+function renderTree() {
+  let n = NODES[S.view]; while (n) { OPEN.add(n.path); n = n.parent; }
+  const mk = (node) => {
+    const li = document.createElement("li");
+    const d = document.createElement("div"); d.className = "node" + (node.path === S.view ? " cur" : "");
+    const tg = document.createElement("span"); tg.className = "tog"; tg.textContent = node.children.length ? (OPEN.has(node.path) ? "▾" : "▸") : "";
+    tg.onclick = (ev) => { ev.stopPropagation(); OPEN.has(node.path) ? OPEN.delete(node.path) : OPEN.add(node.path); renderTree(); };
+    const lb = document.createElement("span"); lb.className = "lab"; lb.textContent = node.label;
+    const en = document.createElement("span"); en.className = "ent"; en.textContent = node.entity;
+    d.append(tg, lb, en); d.onclick = () => go(node.path); d.title = node.path;
+    li.appendChild(d);
+    if (node.children.length && OPEN.has(node.path)) { const ul = document.createElement("ul"); ul.className = "tree"; node.children.forEach((c) => ul.appendChild(mk(c))); li.appendChild(ul); }
+    return li;
+  };
+  const ul = document.createElement("ul"); ul.className = "tree root"; ul.appendChild(mk(ROOT));
+  $("#tree").innerHTML = ""; $("#tree").appendChild(ul);
+}
+function renderPkgs() {
+  const box = $("#pkgs"); box.innerHTML = "";
+  for (const p of Object.values(M.packages)) {
+    const d = document.createElement("div"); d.innerHTML = `<b>${esc(p.name)}</b> <span class="cm">${Object.keys(p.records).length} tip</span>`;
+    d.onclick = () => panelPkg(p.name); box.appendChild(d);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Yan panel
+// ---------------------------------------------------------------------------------------------
+function fmtText(t) {
+  if (!t) return "";
+  const lines = t.split("\n"); let h = ""; let inL1 = false, inL2 = false; let reqOpen = false;
+  const closeAll = () => { if (inL2) { h += "</ul>"; inL2 = false; } if (inL1) { h += "</li></ul>"; inL1 = false; } if (reqOpen) { h += "</div>"; reqOpen = false; } };
+  for (const raw of lines) {
+    const l = raw.replace(/\s+$/, ""); if (!l.trim()) continue;
+    let m;
+    if ((m = /^\s*REQ-(\d+)\s*:\s*(.*)$/.exec(l))) { closeAll(); h += `<div class="req"><b>REQ-${m[1]}</b> ${esc(m[2])}`; reqOpen = true; continue; }
+    if ((m = /^\*\s+(.*)$/.exec(l.trim())) && /^\s{0,2}\*/.test(l)) {
+      if (inL2) { h += "</ul>"; inL2 = false; } if (reqOpen) { h += "</div>"; reqOpen = false; }
+      if (!inL1) { h += "<ul><li>"; inL1 = true; } else h += "</li><li>"; h += esc(m[1]); continue; }
+    if ((m = /^\s+[-*]\s+(.*)$/.exec(l)) && (inL1 || reqOpen)) {
+      if (!inL2) { h += "<ul>"; inL2 = true; } h += `<li>${esc(m[1])}</li>`; continue; }
+    if (inL2 && /^\s{5,}/.test(l)) { h = h.replace(/<\/li>$/, " " + esc(l.trim()) + "</li>"); continue; }
+    if ((inL1 || reqOpen) && /^\s+/.test(l)) {
+      if (reqOpen && /^\s{4,}\S/.test(l) && /^\s+(\S+\s*[:=]|"\w|\w+\s+\(|word_out|Word|Error|Bit)/.test(l)) { h += `<br><code>${esc(l.trim())}</code>`; continue; }
+      h += " " + esc(l.trim()); continue; }
+    closeAll(); h += `<p>${esc(l.trim())}</p>`;
+  }
+  closeAll(); return h;
+}
+function typeHtml(type) {
+  const m = /^(t_\w+)/.exec(type);
+  if (m && RECORDS[m[1]]) return `<a class="lnk mono" onclick="panelRecord('${m[1]}')">${esc(type)}</a>`;
+  return `<span class="mono">${esc(type)}</span>`;
+}
+function portRows(ports, conn, clickBase, hlKeys, keyPrefix) {
+  let h = "<table><tr><th></th><th>Port</th><th>Tip</th><th>Açıklama</th></tr>"; let grp = null;
+  for (const p of ports) {
+    const g = p.group || "";
+    if (g !== grp) { grp = g; if (g) h += `<tr class="grp"><td colspan="4">${esc(g)}</td></tr>`; }
+    const arrow = p.dir === "in" ? "→" : p.dir === "out" ? "←" : "↔";
+    const key = keyPrefix + p.name; const isHl = hlKeys && hlKeys.has(key);
+    const c = conn && conn[p.name.toLowerCase()];
+    h += `<tr class="click${isHl ? " hl" : ""}" onclick="selectNet('${clickBase}', ['${p.name.toLowerCase()}'])">` +
+      `<td class="d ${p.dir}">${arrow}</td><td class="mono"><b>${esc(p.name)}</b></td><td>${typeHtml(p.type)}${p.default ? `<div class="cm">:= ${esc(p.default)}</div>` : ""}</td>` +
+      `<td>${esc(p.comment)}${c ? `<div class="cm">⇢ <span class="mono">${esc(c)}</span></div>` : ""}</td></tr>`;
+  }
+  return h + "</table>";
+}
+function genRows(gens, gmap) {
+  if (!gens.length) return "";
+  let h = "<h4>Generic'ler</h4><table><tr><th>Ad</th><th>Tip / varsayılan</th><th>Açıklama</th></tr>";
+  for (const g of gens) {
+    const a = gmap && gmap[g.name.toLowerCase()];
+    h += `<tr><td class="mono"><b>${esc(g.name)}</b></td><td>${typeHtml(g.type)}${g.default ? `<div class="cm">:= ${esc(g.default)}</div>` : ""}${a ? `<div class="cm">bu örnekte: <span class="mono">${esc(a)}</span></div>` : ""}</td><td>${esc(g.comment || g.group || "")}</td></tr>`;
+  }
+  return h + "</table>";
+}
+function sectionsHtml(hd) {
+  if (!hd) return ""; let h = "";
+  for (const k of ["Görev", "Çalışma", "Yapı", "Gereksinimler"]) if (hd.sections && hd.sections[k])
+    h += `<h4>${k}</h4>` + (k === "Yapı" ? `<pre class="mono" style="white-space:pre;overflow:auto;background:var(--code);padding:8px;border-radius:6px;font-size:11px">${esc(hd.sections[k])}</pre>` : fmtText(hd.sections[k]));
+  return h;
+}
+function internals(e, path) {
+  const a = e.arch; if (!a) return "";
+  let h = "";
+  if (a.signals.length) {
+    h += `<details><summary>İç sinyaller (${a.signals.length})</summary><table>`;
+    for (const s of a.signals) h += `<tr class="click" onclick="selectNet('${path}', ['${s.name.toLowerCase()}'])"><td class="mono"><b>${esc(s.name)}</b>${s.gen ? `<div class="cm">${esc(s.gen)}</div>` : ""}</td><td>${typeHtml(s.type)}</td><td>${esc(s.comment)}</td></tr>`;
+    h += "</table></details>";
+  }
+  if (a.processes.length) {
+    h += `<details><summary>Process'ler (${a.processes.length})</summary>`;
+    for (const p of a.processes) h += `<div class="endp" style="cursor:default"><b class="mono">${esc(p.label)}</b> <span class="cm">satır ${p.line}${p.sens ? " · (" + esc(p.sens) + ")" : ""}</span>${p.comment ? `<div>${esc(p.comment)}</div>` : ""}<div class="cm">sürdüğü sinyaller: <span class="mono">${esc(p.drives.join(", ") || "—")}</span></div></div>`;
+    h += "</details>";
+  }
+  return h;
+}
+function panelView() {
+  const node = NODES[S.view]; panelBlock(node, true);
+}
+function panelBlock(node, isView) {
+  const e = ENT[node.entity]; const inst = node.inst;
+  const conn = {}; if (inst) for (const pm of inst.ports) conn[pm.formal.toLowerCase()] = pm.actual;
+  const gmap = {}; if (inst) for (const gm of inst.generics) gmap[gm.formal.toLowerCase()] = gm.actual;
+  const title = (e.header && e.header.title) || node.entity;
+  let h = `<h3>${esc(node.label)}</h3><div class="sub"><span class="mono">${esc(node.entity)}</span> · ${esc(title)}</div>`;
+  h += `<div>${e.external ? '<span class="badge">Verilog · üretilen</span>' : '<span class="badge">VHDL</span>'}<span class="badge">${esc(e.file || "")}</span>`;
+  if (inst && inst.gen_conds && inst.gen_conds.length) h += inst.gen_conds.map((c) => `<span class="badge gen">${esc(c.label)}: ${esc(c.kind)} ${esc(c.cond)}</span>`).join("");
+  h += "</div>";
+  if (!isView) h += `<p style="margin-top:8px"><button onclick="go('${node.path}')">İçine gir ›</button></p>`;
+  if (inst && inst.comment) h += `<p class="cm" style="margin-top:6px">${esc(inst.comment)}</p>`;
+  h += sectionsHtml(e.header);
+  h += genRows(e.generics || [], gmap);
+  h += `<h4>Portlar (${(e.ports || []).length})</h4>` + portRows(e.ports || [], inst ? conn : null, node.path, null, "");
+  h += internals(e, node.path);
+  if (isView && node.children.length) {
+    h += `<h4>Alt bloklar (${node.children.length})</h4>`;
+    for (const c of node.children) h += `<div class="endp" onclick="go('${c.path}')"><b>${esc(c.label)}</b> <span class="mono cm">${esc(c.entity)}</span><div class="cm">${esc((ENT[c.entity].header && ENT[c.entity].header.title) || "")}</div></div>`;
+  }
+  if (isView && node.path === ROOT.path) h += `<p class="cm" style="margin-top:18px">Kaynak: ${esc(M.source)} · üretildi: ${esc(GENERATED)} · tools/hdl_doc/gen_hdl_doc.py</p>`;
+  $("#right").innerHTML = h; $("#right").scrollTop = 0;
+}
+function panelNet() {
+  const n = S.net; if (!n) return panelView();
+  const seedNode = NODES[n.seed.path];
+  let h = `<h3 class="mono">${esc(segStr(n.seed.ref))}</h3><div class="sub">${esc(seedNode.label)} · ${esc(seedNode.entity)}</div>`;
+  h += `<div class="legend"><span><i style="background:var(--accent)"></i>bağlı uçlar parlar</span><span>${n.endpoints.length} port · ${Object.keys(n.hl).length} seviye</span></div>`;
+  h += `<p style="margin-top:8px"><button onclick="clearSel()">Seçimi temizle</button></p>`;
+  // Hiyerarşi düzeyine göre uçlar
+  const byLevel = {};
+  for (const ep of n.endpoints) (byLevel[ep.path] = byLevel[ep.path] || []).push(ep);
+  const order = Object.keys(byLevel).sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b));
+  h += "<h4>Bağlı portlar (hiyerarşi boyunca)</h4>";
+  for (const p of order) {
+    for (const ep of byLevel[p]) {
+      const node = NODES[ep.path]; const parent = node.parent;
+      const viewPath = parent ? parent.path : node.path;
+      h += `<div class="endp" onclick="go('${viewPath}')"><div><span class="d ${ep.port.dir}" style="font-weight:700;color:var(--${ep.port.dir === 'out' ? 'out' : ep.port.dir === 'inout' ? 'io' : 'in'})">${ep.port.dir === "out" ? "←" : ep.port.dir === "in" ? "→" : "↔"}</span> <b class="mono">${esc(node.label)}.${esc(ep.port.name)}</b>${ep.sub ? `<span class="mono cm">${esc(ep.sub)}</span>` : ""} <span class="cm">${esc(ep.port.type)}</span></div>` +
+        `<div class="p">${esc(ep.path)}</div>${ep.port.comment ? `<div class="cm">${esc(ep.port.comment)}</div>` : ""}</div>`;
+    }
+  }
+  if (n.signals.length) {
+    h += "<h4>İç sinyal</h4>";
+    for (const s of n.signals) h += `<div class="endp" onclick="go('${s.path}')"><b class="mono">${esc(s.sig.name)}</b>${s.sub ? `<span class="mono cm">${esc(s.sub)}</span>` : ""} <span class="cm">${esc(s.sig.type)}</span><div class="p">${esc(s.path)}</div>${s.sig.comment ? `<div class="cm">${esc(s.sig.comment)}</div>` : ""}</div>`;
+  }
+  if (n.related.length) {
+    h += `<details ${n.related.length < 12 ? "open" : ""}><summary>İlişkili atamalar (${n.related.length})</summary>`;
+    for (const r of n.related.slice(0, 80)) {
+      const refs = (r.role === "sürücü" ? r.as.rhs_refs : r.as.lhs_refs).slice(0, 4);
+      h += `<div class="endp" style="cursor:default"><span class="badge">${r.role === "sürücü" ? "bunu süren" : "bundan türeyen"}</span><span class="badge">${r.as.kind === "reg" ? "register (" + esc(r.as.proc) + ")" : "kombinasyonel"}</span>` +
+        `<div class="mono" style="margin-top:3px">${esc(r.as.lhs)} &lt;= ${esc(shortTxt(r.as.rhs, 140))}</div>` +
+        `<div class="p">${esc(r.path)} · satır ${r.as.line}</div>` +
+        (refs.length ? `<div class="cm">izle: ${refs.map((x) => `<a class="lnk mono" onclick="selectNet('${r.path}', ${esc(JSON.stringify(segs(x)))})">${esc(x)}</a>`).join(", ")}</div>` : "") + `</div>`;
+    }
+    h += "</details>";
+  }
+  $("#right").innerHTML = h; $("#right").scrollTop = 0;
+}
+function panelRecord(name) {
+  const r = RECORDS[name]; if (!r) return;
+  let h = `<h3 class="mono">${esc(name)}</h3><div class="sub">${esc(r.pkg)} · ${r.array_of ? "dizi" : "record"}</div>`;
+  if (r.comment) h += `<p>${esc(r.comment)}</p>`;
+  if (r.array_of) h += `<p>Eleman tipi: ${typeHtml(r.array_of)}</p>`;
+  if (r.fields.length) {
+    h += "<table><tr><th>Alan</th><th>Tip</th><th>Açıklama</th></tr>";
+    for (const f of r.fields) h += `<tr><td class="mono"><b>${esc(f.name)}</b></td><td>${typeHtml(f.type)}</td><td>${esc(f.comment)}</td></tr>`;
+    h += "</table>";
+  }
+  h += `<p><button onclick="${S.net ? "panelNet()" : "panelView()"}">‹ Geri</button></p>`;
+  $("#right").innerHTML = h; $("#right").scrollTop = 0;
+}
+function panelPkg(name) {
+  const p = M.packages[name];
+  let h = `<h3 class="mono">${esc(name)}</h3><div class="sub">${esc(p.file)}</div>` + sectionsHtml(p.header);
+  h += "<h4>Tipler</h4>";
+  for (const r of Object.values(p.records)) h += `<div class="endp" onclick="panelRecord('${r.name}')"><b class="mono">${esc(r.name)}</b> <span class="cm">${r.array_of ? "dizi: " + esc(r.array_of) : r.fields.length + " alan"}</span>${r.comment ? `<div class="cm">${esc(r.comment)}</div>` : ""}</div>`;
+  if (p.constants.length) {
+    h += "<h4>Sabitler</h4><table>";
+    for (const c of p.constants) h += `<tr><td class="mono"><b>${esc(c.name)}</b></td><td class="mono">${esc(shortTxt(c.value, 40))}</td><td>${esc(c.comment)}</td></tr>`;
+    h += "</table>";
+  }
+  $("#right").innerHTML = h; $("#right").scrollTop = 0;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Arama
+// ---------------------------------------------------------------------------------------------
+const INDEX = [];
+for (const n of Object.values(NODES)) {
+  INDEX.push({ label: `${n.label} (${n.entity})`, act: () => go(n.path) });
+  for (const p of ENT[n.entity].ports || []) INDEX.push({ label: `${n.label}.${p.name}`, act: () => { go(n.parent ? n.parent.path : n.path); selectNet(n.path, [p.name.toLowerCase()]); } });
+  const a = ENT[n.entity].arch;
+  if (a) for (const s of a.signals) INDEX.push({ label: `${n.label} / ${s.name}`, act: () => { go(n.path); selectNet(n.path, [s.name.toLowerCase()]); } });
+}
+const uniqIdx = {}; for (const it of INDEX) uniqIdx[it.label] = it;
+$("#qlist").innerHTML = Object.keys(uniqIdx).slice(0, 4000).map((l) => `<option value="${esc(l)}">`).join("");
+$("#q").addEventListener("change", (ev) => { const it = uniqIdx[ev.target.value]; if (it) it.act(); });
+$("#q").addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return; const v = ev.target.value.toLowerCase(); if (!v) return;
+  const it = uniqIdx[ev.target.value] || Object.values(uniqIdx).find((x) => x.label.toLowerCase().includes(v)); if (it) it.act();
+});
+
+// ---------------------------------------------------------------------------------------------
+// Araç çubuğu ve başlangıç
+// ---------------------------------------------------------------------------------------------
+$("#bWires").onclick = () => { S.allWires = !S.allWires; $("#bWires").classList.toggle("on", S.allWires); render(); };
+$("#bClear").onclick = clearSel;
+$("#bFit").onclick = fit;
+$("#bTheme").onclick = () => {
+  const r = document.documentElement; const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = r.dataset.theme || (dark ? "dark" : "light"); r.dataset.theme = cur === "dark" ? "light" : "dark";
+  try { localStorage.setItem("a429-hdl-theme", r.dataset.theme); } catch (e) {}
+};
+try { const t = localStorage.getItem("a429-hdl-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+window.addEventListener("keydown", (ev) => { if (ev.key === "Escape") clearSel(); });
+window.addEventListener("resize", () => fit());
+renderPkgs();
+let start = ROOT.path;
+try { const h = decodeURIComponent(location.hash.slice(1)); if (NODES[h]) start = h; } catch (e) {}
+go(start, false);
+</script>
+</body>
+</html>

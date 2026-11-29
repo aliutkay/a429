@@ -1,30 +1,48 @@
 --------------------------------------------------------------------------------
--- Dosya       : a429_glitch_filter.vhd
--- Standart    : VHDL-93 / VHDL-2008 uyumlu
+-- Dosya    : a429_glitch_filter.vhd
+-- Standart : VHDL-93 / VHDL-2008
+-- Blok     : Glitch filtresi
 --
--- Amaç:
---   Senkronlanmış 2-bitlik ARINC 429 hat durumunu (00 NULL, 10 HIGH, 01 LOW,
---   11 BUS_FAULT) tek sembol olarak filtreleyen, darbe/null/gap sürelerini
---   koruyan glitch filtresi ve gürültü sayacı.
+-- Görev:
+--   Senkronlanmış 2-bitlik ARINC 429 hat durumundaki (00 NULL, 10 HIGH,
+--   01 LOW, 11 BUS_FAULT) kısa gürültüleri bastırır ve gürültü miktarını
+--   decoder'ın limit kontrolü için clk cinsinden ölçer.
+--
+-- Çalışma:
+--   * İki hat biti tek bir sembol olarak filtrelenir. Bitler ayrı
+--     filtrelenseydi, ikisinin farklı anlarda geçmesi sahte "11" veya "00"
+--     geçişleri üretirdi.
+--   * Üç durum tutulur: cur_state (girişin şu anki değeri), last_state (son
+--     görülen aday durum) ve stable_state (kabul edilmiş, çıkışa verilen
+--     durum). timer, last_state'in kaç clock'tur değişmeden durduğunu sayar.
+--   * Giriş değişince yeni değer aday olur ve timer 1'den başlar. Aday,
+--     timer >= glitch_size olana kadar değişmeden kalırsa stable_state'e
+--     kabul edilir; yani bir durumun kabul edilmesi için kesintisiz
+--     glitch_size + 1 clock gerekir. Her geçiş aynı süre geciktiği için
+--     pulse, null ve gap süreleri korunur.
+--   * Aday, kabul edilmeden önce yeniden değişirse bu bir glitch'tir:
+--     1 clock'luk glitch_tick verilir, glitch_total_cnt (olay sayısı) artar
+--     ve glitch'in sürdüğü clock sayısı (timer) glitch_win_cnt'ye eklenir.
+--   * glitch_win_cnt yeni bir stable durum kabul edilince sıfırlanır. Böylece
+--     decoder her fazın (pulse, null, gap) gürültüsünü o faz boyunca biriken
+--     glitch clk toplamı olarak görür. Tüm sayaçlar doyumludur, taşıp
+--     sıfıra dönmezler.
 --
 -- Gereksinimler:
---   REQ-1 : rx_high_in & rx_low_in iki biti birlikte TEK SEMBOL olarak
---           filtrelenir; böylece iki bitin ayrı filtrelenmesinden doğacak
---           sahte "11" (bus fault) veya "00" geçişleri oluşmaz.
---   REQ-2 : Yeni bir aday hat durumu kesintisiz en az (glitch_size + 1) clk
---           boyunca sabit kalırsa stable_state çıkışına kabul edilir. Bütün
---           geçişler eşit gecikmeyle aktarıldığından darbe/null süreleri korunur.
---   REQ-3 : Aday durum stable olamadan değişirse 1 clk'lik glitch_tick üretilir
---           ve glitch_total_cnt (toplam glitch OLAYI sayısı) doyumlu +1 artar.
---   REQ-4 : glitch_win_cnt, mevcut stable durum penceresinde hattın glitch'li
---           (stable durumdan farklı, kabul edilmeyen aday durumda) kaldığı
---           toplam CLK SAYISIDIR: her glitch bittiğinde o glitch'in süresi
---           (aday durumun kaldığı clk sayısı, 1..glitch_size) doyumlu eklenir.
---           Yeni bir stable durum kabul edildiğinde glitch_win_cnt sıfırlanır
---           (decoder her fazın gürültüsünü bağımsız ölçer; Max Pulse / Null /
---           Gap Glitch Error limitleri clk cinsindendir).
---   REQ-5 : rst_n = '0' (senkron; kanal soft reset'i dahil) durumunda çıkış NULL ("00"), tüm
---           sayaçlar ve zamanlayıcı sıfırlanır.
+--   REQ-1 : rx_high_in & rx_low_in birlikte tek sembol olarak filtrelenir;
+--           ayrı filtrelemeden doğacak sahte "11" / "00" geçişleri oluşmaz.
+--   REQ-2 : Yeni aday durum kesintisiz en az (glitch_size + 1) clock sabit
+--           kalırsa çıkışa kabul edilir; tüm geçişler eşit geciktiği için
+--           pulse / null süreleri korunur.
+--   REQ-3 : Aday durum kabul edilmeden değişirse 1 clock'luk glitch_tick
+--           üretilir ve glitch_total_cnt (glitch olayı sayısı) doyumlu 1 artar.
+--   REQ-4 : glitch_win_cnt, mevcut stable durum boyunca hattın glitch'li
+--           kaldığı toplam clock sayısıdır: her glitch bitince süresi
+--           (1..glitch_size clk) doyumlu eklenir, yeni stable durumda
+--           sıfırlanır. Decoder'ın MAX_PULSE_ERR / MAX_NULL_ERR / MAX_GAP_ERR
+--           limitleri bu yüzden clk cinsindendir.
+--   REQ-5 : rst_n = '0' (senkron; kanal soft reset'i dahil) iken çıkış NULL
+--           ("00") olur, tüm sayaçlar ve timer sıfırlanır.
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -32,39 +50,43 @@ use ieee.numeric_std.all;
 
 entity a429_glitch_filter is
     generic (
-        G_SIZE_W : positive := 16;   -- glitch_size genişliği
-        G_CNT_W  : positive := 16    -- glitch sayaç genişliği
+        G_SIZE_W : positive := 16;   -- glitch_size ve timer genişliği
+        G_CNT_W  : positive := 16    -- glitch sayaçlarının genişliği
     );
     port (
-        clk              : in  std_logic;
-        rst_n            : in  std_logic;
+        clk              : in  std_logic;                                -- IP clock'u
+        rst_n            : in  std_logic;                                -- senkron reset, aktif-düşük (kanal reseti)
 
-        glitch_size      : in  std_logic_vector(G_SIZE_W - 1 downto 0);  -- clk
+        -- Config
+        glitch_size      : in  std_logic_vector(G_SIZE_W - 1 downto 0);  -- bastırılacak en uzun glitch (clk)
 
-        rx_high_in       : in  std_logic;   -- senkronlanmış ham hat
-        rx_low_in        : in  std_logic;
+        -- Senkronlanmış ham hat (a429_cdc_sync çıkışı)
+        rx_high_in       : in  std_logic;                                -- alıcı ROUTA
+        rx_low_in        : in  std_logic;                                -- alıcı ROUTB
 
-        rx_high_out      : out std_logic;   -- filtrelenmiş hat
-        rx_low_out       : out std_logic;
+        -- Filtrelenmiş hat (decoder'a)
+        rx_high_out      : out std_logic;                                -- kabul edilmiş HIGH biti
+        rx_low_out       : out std_logic;                                -- kabul edilmiş LOW biti
 
-        glitch_tick      : out std_logic;   -- glitch görüldüğünde 1 clk
-        glitch_total_cnt : out std_logic_vector(G_CNT_W - 1 downto 0);
-        glitch_win_cnt   : out std_logic_vector(G_CNT_W - 1 downto 0)
+        -- Gürültü ölçümü
+        glitch_tick      : out std_logic;                                -- her glitch olayında 1 clock
+        glitch_total_cnt : out std_logic_vector(G_CNT_W - 1 downto 0);  -- toplam glitch olayı sayısı (doyumlu)
+        glitch_win_cnt   : out std_logic_vector(G_CNT_W - 1 downto 0)   -- mevcut stable durumdaki glitch clk toplamı
     );
 end entity a429_glitch_filter;
 
 architecture rtl of a429_glitch_filter is
 
-    constant C_CNT_MAX  : unsigned(G_CNT_W - 1 downto 0)  := (others => '1');
-    constant C_TMR_MAX  : unsigned(G_SIZE_W - 1 downto 0) := (others => '1');
+    constant C_CNT_MAX  : unsigned(G_CNT_W - 1 downto 0)  := (others => '1');   -- sayaç doyum değeri
+    constant C_TMR_MAX  : unsigned(G_SIZE_W - 1 downto 0) := (others => '1');   -- timer doyum değeri
 
-    signal cur_state    : std_logic_vector(1 downto 0);
-    signal last_state   : std_logic_vector(1 downto 0);
-    signal stable_state : std_logic_vector(1 downto 0);
+    signal cur_state    : std_logic_vector(1 downto 0);   -- girişin şu anki sembolü
+    signal last_state   : std_logic_vector(1 downto 0);   -- son görülen aday sembol
+    signal stable_state : std_logic_vector(1 downto 0);   -- kabul edilmiş (çıkıştaki) sembol
 
-    signal timer        : unsigned(G_SIZE_W - 1 downto 0);
-    signal total_cnt    : unsigned(G_CNT_W - 1 downto 0);
-    signal win_cnt      : unsigned(G_CNT_W - 1 downto 0);
+    signal timer        : unsigned(G_SIZE_W - 1 downto 0);  -- adayın değişmeden durduğu clock sayısı
+    signal total_cnt    : unsigned(G_CNT_W - 1 downto 0);   -- glitch olayı sayacı
+    signal win_cnt      : unsigned(G_CNT_W - 1 downto 0);   -- stable pencere içindeki glitch clk toplamı
 
 begin
 
@@ -84,13 +106,14 @@ begin
                 glitch_tick <= '0';
 
                 if cur_state /= last_state then
-                    -- Hat değişti. Önceki aday durum stable olamadan değiştiyse glitch.
+                    -- Hat değişti. Önceki aday kabul edilmeden değiştiyse bu bir glitch'tir.
                     if last_state /= stable_state then
                         glitch_tick <= '1';
                         if total_cnt /= C_CNT_MAX then
                             total_cnt <= total_cnt + 1;
                         end if;
-                        -- Pencereye glitch süresi (timer = aday durumun kaldığı clk) eklenir
+                        -- Glitch'in süresi (timer = adayın kaldığı clock) pencereye doyumlu eklenir.
+                        -- Karşılaştırma taşmayı önlemek için genişletilmiş bit sayısında yapılır.
                         if resize(timer, G_CNT_W + G_SIZE_W) >=
                            resize(C_CNT_MAX - win_cnt, G_CNT_W + G_SIZE_W) then
                             win_cnt <= C_CNT_MAX;
@@ -98,14 +121,15 @@ begin
                             win_cnt <= win_cnt + resize(timer, G_CNT_W);
                         end if;
                     end if;
+                    -- Yeni değer aday olur; değişmeden durduğu süreyi 1'den saymaya başla
                     last_state <= cur_state;
                     timer      <= to_unsigned(1, G_SIZE_W);
 
                 elsif last_state /= stable_state then
-                    -- Aday durum değişmeden duruyor: yeterli süre geçti mi?
+                    -- Aday değişmeden duruyor: yeterince uzun süredir sabit mi?
                     if timer >= unsigned(glitch_size) then
                         stable_state <= last_state;
-                        win_cnt      <= (others => '0');   -- yeni stable durum, yeni pencere
+                        win_cnt      <= (others => '0');   -- yeni stable durum: yeni gürültü penceresi
                     elsif timer /= C_TMR_MAX then
                         timer <= timer + 1;
                     end if;

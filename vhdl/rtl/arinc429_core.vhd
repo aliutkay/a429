@@ -1,12 +1,32 @@
 --------------------------------------------------------------------------------
--- Dosya       : arinc429_core.vhd
--- Standart    : VHDL-93 / VHDL-2008 uyumlu
+-- Dosya    : arinc429_core.vhd
+-- Standart : VHDL-93 / VHDL-2008
+-- Blok     : ARINC 429 IP çekirdeği
 --
--- Amaç:
---   Bus-bağımsız, generic, saf VHDL ARINC 429 IP çekirdeği. Tek saat domain'i
---   içinde reset senkronizasyonu, ortak 64-bit zaman damgası, opsiyonel TX
---   kanalı, opsiyonel TX BIT (checker'lı) kanalı ve G_NUM_RX adet RX kanalını
---   birleştirir.
+-- Görev:
+--   Bus'tan bağımsız, generic, saf VHDL ARINC 429 IP çekirdeği. Tek clock
+--   domain'i içinde reset senkronizasyonunu, ortak 64-bit zaman damgasını,
+--   opsiyonel TX kanalını, opsiyonel TX BIT (checker'lı) kanalını ve G_NUM_RX
+--   adet RX kanalını birleştirir.
+--
+-- Çalışma:
+--   * Reset yapısı (vhdl/doc/DESIGN.md §6):
+--       - a429_rst_sync dış reset'i asenkron assert / senkron deassert ile
+--         alır (rst_n_async).
+--       - rst_n_sync, bunun reset almayan bir register'dan geçmiş kopyasıdır;
+--         tüm kanallar bunu senkron reset olarak kullanır.
+--       - Kanallar SOFT_RESET darbelerini kendi içlerinde rst_n_sync ile
+--         birleştirir; timestamp için aynı birleştirme burada ts_rst_n ile
+--         yapılır.
+--       - TX hat pinleri rst_n_async ile maskelenir: reset geldiği anda,
+--         clock olmasa bile line driver girişleri "00" (NULL) olur.
+--   * Zaman damgası (ts_now) ve GLOBAL_FREEZE tüm alıcı kanallarına ortaktır;
+--     bu sayede tüm kanalların kayıtları aynı zaman tabanındadır ve aynı anda
+--     dondurulabilir.
+--   * TX kanalının Word olayları (tx_word_start, tx_word_tx) TX BIT kanalının
+--     Word Checker'ına gider.
+--   * Sentezlenmeyen kanalların (G_TX_EN / G_TXBIT_EN = false) çıkışları
+--     gen_no_* bloklarında açıkça sıfıra bağlanır.
 --
 -- Gereksinimler:
 --   REQ-1 : G_TX_EN = false iken TX bloğu sentezlenmez, çıkışlar '0' kalır;
@@ -27,42 +47,42 @@ entity arinc429_core is
     generic (
         -- HS / LS preset'leri (clk). Varsayılanlar 50 MHz içindir; arinc429_ip.vhd
         -- (gen_axil_spec.py --clk-hz) sistem saatine göre hesaplanmış değerleri verir.
-        G_RX_PRESET_HS       : t_rx_cfg := C_RX_PRESET_HS;
-        G_RX_PRESET_LS       : t_rx_cfg := C_RX_PRESET_LS;
-        G_TX_PRESET_HS       : t_tx_cfg := C_TX_PRESET_HS;
-        G_TX_PRESET_LS       : t_tx_cfg := C_TX_PRESET_LS;
-        G_NUM_RX             : natural  := 2;
-        G_TX_EN              : boolean  := true;
-        G_TXBIT_EN           : boolean  := true;
-        G_SYNC_STAGES        : positive := 4;
-        G_WORD_DEPTH_LOG2    : positive := 8;
-        G_ERR_DEPTH_LOG2     : positive := 8;
-        G_BITDIAG_WORDS_LOG2 : positive := 3;
-        G_BITDIAG_EN         : boolean  := true;
-        G_CHK_FIFO_DEPTH     : positive := 4;
-        G_RAM_STYLE          : string   := "auto"   -- log RAM'leri: ram_style / ramstyle / syn_ramstyle
+        G_RX_PRESET_HS       : t_rx_cfg := C_RX_PRESET_HS;   -- RX / TX BIT High Speed preset
+        G_RX_PRESET_LS       : t_rx_cfg := C_RX_PRESET_LS;   -- RX / TX BIT Low Speed preset
+        G_TX_PRESET_HS       : t_tx_cfg := C_TX_PRESET_HS;   -- TX High Speed preset
+        G_TX_PRESET_LS       : t_tx_cfg := C_TX_PRESET_LS;   -- TX Low Speed preset
+        G_NUM_RX             : natural  := 2;                -- RX kanal sayısı (0..16)
+        G_TX_EN              : boolean  := true;             -- TX kanalını sentezle
+        G_TXBIT_EN           : boolean  := true;             -- TX BIT kanalını sentezle (G_TX_EN gerekir)
+        G_SYNC_STAGES        : positive := 4;                -- alıcı girişi CDC kademe sayısı
+        G_WORD_DEPTH_LOG2    : positive := 8;                -- kanal başına Word RAM derinliği (log2)
+        G_ERR_DEPTH_LOG2     : positive := 8;                -- kanal başına Error RAM derinliği (log2)
+        G_BITDIAG_WORDS_LOG2 : positive := 3;                -- Bit Diagnostic Word sayısı (log2)
+        G_BITDIAG_EN         : boolean  := true;             -- Bit Diagnostic RAM'leri
+        G_CHK_FIFO_DEPTH     : positive := 4;                -- TX BIT checker FIFO derinliği
+        G_RAM_STYLE          : string   := "auto"            -- log RAM'leri: ram_style / ramstyle / syn_ramstyle
     );
     port (
-        clk           : in  std_logic;
-        rst_n         : in  std_logic;
+        clk           : in  std_logic;                       -- IP clock'u (S_AXI_ACLK)
+        rst_n         : in  std_logic;                       -- dış reset, aktif-düşük (S_AXI_ARESETN)
 
         -- Global register sinyalleri
-        rst_all       : in  std_logic;
-        rst_tx        : in  std_logic;
-        rst_txbit     : in  std_logic;
-        rst_rx        : in  std_logic_vector(max_nat(G_NUM_RX, 1) - 1 downto 0);
-        global_freeze : in  std_logic;
-        ts_en         : in  std_logic;
-        ts_clr        : in  std_logic;
-        ts_lsb_rd     : in  std_logic;
-        ts_lsb        : out std_logic_vector(31 downto 0);
-        ts_msb        : out std_logic_vector(31 downto 0);
+        rst_all       : in  std_logic;                       -- SOFT_RESET.RST_ALL darbesi
+        rst_tx        : in  std_logic;                       -- SOFT_RESET.TX darbesi
+        rst_txbit     : in  std_logic;                       -- SOFT_RESET.TXBIT darbesi
+        rst_rx        : in  std_logic_vector(max_nat(G_NUM_RX, 1) - 1 downto 0);   -- SOFT_RESET.RXn darbeleri
+        global_freeze : in  std_logic;                       -- GLOBAL_FREEZE
+        ts_en         : in  std_logic;                       -- TS_CTRL.ENABLE
+        ts_clr        : in  std_logic;                       -- TS_CTRL.CLEAR darbesi
+        ts_lsb_rd     : in  std_logic;                       -- TS_LSB okundu darbesi
+        ts_lsb        : out std_logic_vector(31 downto 0);   -- TS_LSB register'ı
+        ts_msb        : out std_logic_vector(31 downto 0);   -- TS_MSB register'ı (atomik)
 
         -- TX register arayüzü
         tx_reg_in     : in  t_tx_reg_in := C_TX_REG_IN_ZERO;
         tx_reg_out    : out t_tx_reg_out;
 
-        -- TX BIT (TB) register arayüzü
+        -- TX BIT (TB_) register arayüzü
         tb_reg_in     : in  t_rx_reg_in := C_RX_REG_IN_ZERO;
         tb_reg_out    : out t_rx_reg_out;
 
@@ -71,32 +91,35 @@ entity arinc429_core is
         rx_reg_out    : out t_rx_reg_out_arr(0 to max_nat(G_NUM_RX, 1) - 1);
 
         -- Fiziksel ARINC 429 pinleri
-        tx_high       : out std_logic;
-        tx_low        : out std_logic;
-        tx_slp        : out std_logic;
-        txbit_rx_high : in  std_logic := '0';
-        txbit_rx_low  : in  std_logic := '0';
-        rx_high       : in  std_logic_vector(max_nat(G_NUM_RX, 1) - 1 downto 0) := (others => '0');
-        rx_low        : in  std_logic_vector(max_nat(G_NUM_RX, 1) - 1 downto 0) := (others => '0')
+        tx_high       : out std_logic;                       -- line driver TX1IN
+        tx_low        : out std_logic;                       -- line driver TX0IN
+        tx_slp        : out std_logic;                       -- line driver eğim pini
+        txbit_rx_high : in  std_logic := '0';                -- TX hattını dinleyen alıcının ROUTA'sı
+        txbit_rx_low  : in  std_logic := '0';                -- TX hattını dinleyen alıcının ROUTB'si
+        rx_high       : in  std_logic_vector(max_nat(G_NUM_RX, 1) - 1 downto 0) := (others => '0');   -- RX alıcıları ROUTA
+        rx_low        : in  std_logic_vector(max_nat(G_NUM_RX, 1) - 1 downto 0) := (others => '0')    -- RX alıcıları ROUTB
     );
 end entity arinc429_core;
 
 architecture rtl of arinc429_core is
     signal rst_n_async   : std_logic;   -- a429_rst_sync çıkışı (asenkron assert)
-    signal rst_n_sync    : std_logic;   -- tüm bloklara dağıtılan senkron reset
-    signal ts_rst_n      : std_logic;
-    signal tx_high_i     : std_logic;
-    signal tx_low_i      : std_logic;   -- timestamp reseti (rst_n_sync AND NOT rst_all)
-    signal ts_now        : std_logic_vector(63 downto 0);
+    signal rst_n_sync    : std_logic;   -- tüm kanallara dağıtılan senkron reset
+    signal ts_rst_n      : std_logic;   -- timestamp reseti (rst_n_sync AND NOT rst_all)
+    signal tx_high_i     : std_logic;   -- TX kanalının HIGH çıkışı (reset maskesinden önce)
+    signal tx_low_i      : std_logic;   -- TX kanalının LOW çıkışı (reset maskesinden önce)
+    signal ts_now        : std_logic_vector(63 downto 0);   -- ortak zaman damgası
 
+    -- TX -> TX BIT Word Checker olayları
     signal tx_word_start : std_logic;
     signal tx_word_done  : std_logic;
     signal tx_word_tx    : std_logic_vector(31 downto 0);
 
+    -- Kanal yumuşak resetleri (RST_ALL veya kanalın kendi darbesi)
     signal soft_rst_tx   : std_logic;
     signal soft_rst_tb   : std_logic;
 begin
 
+    -- Dış reset senkronizörü (tasarımdaki tek asenkron reset)
     u_rst : entity work.a429_rst_sync
         port map (
             clk        => clk,
@@ -123,6 +146,7 @@ begin
         end if;
     end process;
 
+    -- Ortak 64-bit zaman damgası
     u_ts : entity work.a429_timestamp
         port map (
             clk       => clk,
@@ -163,6 +187,7 @@ begin
             );
     end generate;
 
+    -- TX yoksa çıkışları ve olayları açıkça sıfıra bağla
     gen_no_tx : if not G_TX_EN generate
         tx_high_i <= '0';
         tx_low_i  <= '0';
@@ -180,7 +205,7 @@ begin
         tx_word_tx    <= (others => '0');
     end generate;
 
-    -- TX BIT kanalı (checker'lı RX kanalı)
+    -- TX BIT kanalı: TX hattını dinleyen alıcı + Word Checker (checker'lı RX kanalı)
     gen_tb : if G_TX_EN and G_TXBIT_EN generate
         u_tb : entity work.a429_rx_channel
             generic map (
@@ -210,6 +235,7 @@ begin
             );
     end generate;
 
+    -- TX BIT yoksa durum record'unu sıfıra bağla
     gen_no_tb : if not (G_TX_EN and G_TXBIT_EN) generate
         tb_reg_out <= (
             status_frozen    => '0',
@@ -245,9 +271,9 @@ begin
         );
     end generate;
 
-    -- RX0..RX(N-1) kanalları
+    -- RX0..RX(N-1) kanalları (checker'sız)
     gen_rx : for n in 0 to G_NUM_RX - 1 generate
-        signal soft_rst_n : std_logic;
+        signal soft_rst_n : std_logic;   -- RXn yumuşak reseti (RST_ALL veya SOFT_RESET.RXn)
     begin
         soft_rst_n <= rst_all or rst_rx(n);
 

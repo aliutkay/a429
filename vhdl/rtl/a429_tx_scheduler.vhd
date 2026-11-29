@@ -1,10 +1,28 @@
 --------------------------------------------------------------------------------
--- Dosya       : a429_tx_scheduler.vhd
--- Standart    : VHDL-93 / VHDL-2008 uyumlu
+-- Dosya    : a429_tx_scheduler.vhd
+-- Standart : VHDL-93 / VHDL-2008
+-- Blok     : TX Message Scheduler
 --
--- Amaç:
---   Periyodik ARINC 429 mesaj gönderimi için Message Scheduler FSM'i.
---   a429_tx_core içindeki MUX 2'nin (msg_sched_en = '1') tetik kaynağıdır.
+-- Görev:
+--   Periyodik ARINC 429 mesaj gönderimi için tetik üretir. a429_tx_core
+--   içindeki MUX 2'nin (MSG_SCHED_EN = '1') tetik kaynağıdır.
+--
+-- Çalışma:
+--   * FSM durumları:
+--       SC_IDLE       : başlangıç; sched_count iç kopyaya alınır, initial_delay
+--                       0 ise hemen tetikler, değilse SC_INIT_DELAY'e geçer.
+--       SC_INIT_DELAY : initial_delay clock bekler, sonra ilk tetiği verir.
+--       SC_WAIT_TX    : Word'ün gönderilip bitmesini (tx_busy = '0') bekler.
+--       SC_INTER_GAP  : iki Word arasında inter_word_gap clock bekler.
+--       SC_DONE       : sched_count Word gönderildi; enable düşene kadar bekler.
+--   * Tetik (sched_trig) 1 clock'luk bir darbedir. Tetikten sonraki clock'ta
+--     verici tx_busy'yi '1' yapar; FSM bunu SC_WAIT_TX'te trig_r ile ayırt eder.
+--   * Sayım: cnt, gecikme / gap süresini geriye sayar. Tetik anında
+--     tx_busy = '1' ise tetik verilmez, bir sonraki clock'ta tekrar denenir.
+--   * Sınırlı gönderim: limited = '1' iken remain kalan tetik sayısını tutar;
+--     son Word'den sonra SC_DONE'a geçilir ve sched_done = '1' olur.
+--   * enable = '0' olduğu anda FSM SC_IDLE'a döner; gönderilmekte olan Word
+--     kesilmez (vericinin kendisi tamamlar).
 --
 -- Gereksinimler:
 --   REQ-1 : Yalnızca enable = '1' (transmitter_en='1' AND msg_sched_en='1' AND
@@ -34,26 +52,28 @@ use ieee.numeric_std.all;
 
 entity a429_tx_scheduler is
     port (
-        clk            : in  std_logic;
-        rst_n          : in  std_logic;
+        clk            : in  std_logic;                      -- IP clock'u
+        rst_n          : in  std_logic;                      -- senkron reset, aktif-düşük (kanal reseti)
 
-        enable         : in  std_logic;   -- transmitter_en AND msg_sched_en AND sched_en
-        tx_busy        : in  std_logic;
-        initial_delay  : in  std_logic_vector(31 downto 0);
-        inter_word_gap : in  std_logic_vector(31 downto 0);
-        sched_count    : in  std_logic_vector(31 downto 0) := (others => '0');  -- 0: sınırsız
+        -- Kontrol ve zamanlama
+        enable         : in  std_logic;                      -- TRANSMITTER_EN AND MSG_SCHED_EN AND SCHED_EN
+        tx_busy        : in  std_logic;                      -- Word Transmitter meşgul
+        initial_delay  : in  std_logic_vector(31 downto 0);  -- TX_INITIAL_DELAY: ilk tetikten önceki bekleme (clk)
+        inter_word_gap : in  std_logic_vector(31 downto 0);  -- TX_INTER_WORD_GAP: Word'ler arası ek bekleme (clk)
+        sched_count    : in  std_logic_vector(31 downto 0) := (others => '0');  -- TX_SCHED_COUNT: 0 sınırsız, N Word
 
-        sched_trig     : out std_logic;   -- 1 clk Word başlatma darbesi
-        sched_active   : out std_logic;   -- '1': Scheduler çalışıyor
-        sched_done     : out std_logic    -- '1': sched_count Word gönderildi, durdu
+        -- Durum
+        sched_trig     : out std_logic;                      -- 1 clock'luk Word başlatma darbesi
+        sched_active   : out std_logic;                      -- TX_STATUS.SCHED_ACTIVE: Scheduler çalışıyor
+        sched_done     : out std_logic                       -- TX_STATUS.SCHED_DONE: sched_count Word gönderildi
     );
 end entity a429_tx_scheduler;
 
 architecture rtl of a429_tx_scheduler is
     type t_sc_state is (SC_IDLE, SC_INIT_DELAY, SC_WAIT_TX, SC_INTER_GAP, SC_DONE);
     signal state   : t_sc_state;
-    signal cnt     : unsigned(31 downto 0);
-    signal trig_r  : std_logic;
+    signal cnt     : unsigned(31 downto 0);  -- gecikme / gap geri sayacı
+    signal trig_r  : std_logic;              -- sched_trig register'ı (bir önceki clock tetik verdi)
     signal limited : std_logic;              -- '1': sched_count > 0 ile başlatıldı
     signal remain  : unsigned(31 downto 0);  -- kalan tetik sayısı (limited = '1' iken)
 begin

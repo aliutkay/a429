@@ -1,11 +1,28 @@
 --------------------------------------------------------------------------------
--- Dosya       : a429_tx_transmitter.vhd
--- Standart    : VHDL-93 / VHDL-2008 uyumlu
+-- Dosya    : a429_tx_transmitter.vhd
+-- Standart : VHDL-93 / VHDL-2008
+-- Blok     : TX Word Transmitter
 --
--- Amaç:
---   32-bit ARINC 429 Word'ünü RZ (Return-to-Zero) bipolar formatında (HIGH/LOW)
---   seri olarak hatta süren Word Transmitter FSM'i.
---   a429_tx_core içindeki MUX 3'ün (transmitter_en = '1') veri kaynağıdır.
+-- Görev:
+--   32-bit ARINC 429 Word'ünü RZ (return-to-zero) bipolar formatta (HIGH / LOW)
+--   seri olarak hatta sürer. a429_tx_core içindeki MUX 3'ün
+--   (TRANSMITTER_EN = '1') hat kaynağıdır.
+--
+-- Çalışma:
+--   * FSM durumları:
+--       WT_IDLE  : hat NULL; start_trig gelince Word ve süreleri iç kopyaya alır.
+--       WT_PULSE : bitin değerine göre pulse_dur clock HIGH ("10") veya LOW
+--                  ("01") sürer.
+--       WT_NULL  : null_dur clock NULL ("00") sürer; 32 bit bitince WT_GAP'e,
+--                  değilse sonraki bitin WT_PULSE'una geçer.
+--       WT_GAP   : Word'ler arası zorunlu gap'i (gap_dur - 1 clock) bekler.
+--   * dur_cnt her fazın süresini geriye sayar; 0'a ulaşınca faz biter.
+--   * Bit sırası ARINC 429'a uygundur: ilk 8 bit Label MSB'den LSB'ye
+--     (word_in(7) .. word_in(0)), kalan 24 bit LSB'den MSB'ye
+--     (word_in(8) .. word_in(31)). wire_bit fonksiyonu bu sıralamayı yapar.
+--   * Gap'in son clock'u WT_IDLE'da geçer; yeni tetik orada örneklenir. Bu
+--     yüzden hattaki gap tam gap_dur clock'tur ve tx_busy Word sonunda
+--     gap_dur - 1 clock '1' kalır.
 --
 -- Gereksinimler:
 --   REQ-1 : Yalnızca WT_IDLE durumundayken ve start_trig = '1' iken gönderime
@@ -36,17 +53,19 @@ use work.a429_pkg.all;
 
 entity a429_tx_transmitter is
     port (
-        clk        : in  std_logic;
-        rst_n      : in  std_logic;
+        clk        : in  std_logic;                      -- IP clock'u
+        rst_n      : in  std_logic;                      -- senkron reset, aktif-düşük (kanal reseti)
 
-        act_cfg    : in  t_tx_cfg;
-        start_trig : in  std_logic;
-        word_in    : in  std_logic_vector(31 downto 0);
+        -- Config ve tetik
+        act_cfg    : in  t_tx_cfg;                       -- aktif config (pulse / null / gap süreleri)
+        start_trig : in  std_logic;                      -- gönderimi başlat (MUX 2 çıkışı, 1 clock)
+        word_in    : in  std_logic_vector(31 downto 0);  -- gönderilecek Word (MUX 1 çıkışı)
 
-        line_high  : out std_logic;
-        line_low   : out std_logic;
-        tx_busy    : out std_logic;
-        word_tx    : out std_logic_vector(31 downto 0)
+        -- Hat ve durum
+        line_high  : out std_logic;                      -- line driver TX1IN (HIGH pulse)
+        line_low   : out std_logic;                      -- line driver TX0IN (LOW pulse)
+        tx_busy    : out std_logic;                      -- gönderim sürüyor (32 bit + gap)
+        word_tx    : out std_logic_vector(31 downto 0)   -- gönderilmekte olan Word (TX BIT Checker'a)
     );
 end entity a429_tx_transmitter;
 
@@ -54,15 +73,16 @@ architecture rtl of a429_tx_transmitter is
     type t_wt_state is (WT_IDLE, WT_PULSE, WT_NULL, WT_GAP);
 
     signal state    : t_wt_state;
-    signal lat_word : std_logic_vector(31 downto 0);
-    signal bit_idx  : natural range 0 to 31;
-    signal dur_cnt  : unsigned(31 downto 0);
-    signal r_pulse  : unsigned(15 downto 0);
-    signal r_null   : unsigned(15 downto 0);
-    signal r_gap    : unsigned(31 downto 0);
-    signal wt_high  : std_logic;
-    signal wt_low   : std_logic;
+    signal lat_word : std_logic_vector(31 downto 0);  -- gönderim başında yakalanan Word
+    signal bit_idx  : natural range 0 to 31;          -- gönderilen bit numarası
+    signal dur_cnt  : unsigned(31 downto 0);          -- mevcut fazın geri sayacı
+    signal r_pulse  : unsigned(15 downto 0);          -- gönderim başında yakalanan pulse süresi
+    signal r_null   : unsigned(15 downto 0);          -- gönderim başında yakalanan null süresi
+    signal r_gap    : unsigned(31 downto 0);          -- gönderim başında yakalanan gap süresi
+    signal wt_high  : std_logic;                      -- hat HIGH çıkışı (register'lı)
+    signal wt_low   : std_logic;                      -- hat LOW çıkışı (register'lı)
 
+    -- Hattaki k. bitin Word'deki karşılığı: ilk 8 bit Label MSB önce, kalanı LSB önce
     function wire_bit(w : std_logic_vector(31 downto 0); k : natural) return std_logic is
     begin
         if k < 8 then
@@ -74,10 +94,10 @@ architecture rtl of a429_tx_transmitter is
 begin
 
     process (clk)
-        variable v_p : unsigned(15 downto 0);
-        variable v_n : unsigned(15 downto 0);
-        variable v_g : unsigned(31 downto 0);
-        variable v_b : std_logic;
+        variable v_p : unsigned(15 downto 0);   -- pulse süresi (0 ise 1)
+        variable v_n : unsigned(15 downto 0);   -- null süresi (0 ise 1)
+        variable v_g : unsigned(31 downto 0);   -- gap süresi (0 ise 1)
+        variable v_b : std_logic;               -- gönderilecek bitin değeri
     begin
         if rising_edge(clk) then
             if rst_n = '0' then
@@ -89,6 +109,7 @@ begin
             else
                 case state is
                     when WT_IDLE =>
+                        -- Hat NULL; tetik gelince Word ve süreleri yakala, bit 0'ın pulse'ını başlat
                         wt_high <= '0';
                         wt_low  <= '0';
                         if start_trig = '1' then
@@ -112,6 +133,7 @@ begin
                         end if;
 
                     when WT_PULSE =>
+                        -- Pulse süresi doldu mu? Dolduysa NULL fazına geç
                         if dur_cnt = 0 then
                             wt_high <= '0';
                             wt_low  <= '0';
@@ -122,6 +144,7 @@ begin
                         end if;
 
                     when WT_NULL =>
+                        -- NULL süresi doldu mu? 32. bitse gap'e, değilse sonraki bitin pulse'ına geç
                         wt_high <= '0';
                         wt_low  <= '0';
                         if dur_cnt = 0 then
@@ -146,6 +169,7 @@ begin
                         end if;
 
                     when WT_GAP =>
+                        -- Word'ler arası zorunlu gap (son clock WT_IDLE'da geçer)
                         wt_high <= '0';
                         wt_low  <= '0';
                         if dur_cnt = 0 then
