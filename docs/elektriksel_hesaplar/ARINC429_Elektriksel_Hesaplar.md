@@ -19,11 +19,12 @@ Bu dokümanda her hesabın **neden gerektiği**, **hangi kaynağa dayandığı**
 
 | Kod | Belge | Kullanıldığı yer |
 |---|---|---|
-| **[R1]** | ARINC Specification 429 Part 1, *Mark 33 Digital Information Transfer System (DITS)*, Aeronautical Radio Inc. Ücretli ve telif korumalı bir standarttır. Bu çalışmada aslına erişilemedi; değerleri [R2]'den alındı. | Protokolün birincil kaynağı |
+| **[R1]** | ARINC Specification 429 Part 1, *Mark 33 Digital Information Transfer System (DITS)*, Aeronautical Radio Inc. Ücretli ve telif korumalı bir standarttır. Bu çalışmada aslına erişilemedi; değerleri [R6] ve [R2]'den alındı. | Protokolün birincil kaynağı |
 | **[R2]** | AIM GmbH, *Arinc 429 C/C++ based API – Programmer's Guide*, V9.8.0, Haziran 2022, AIM No. 60-12900-37-9.8.0. Bölüm 1.2 (s. 2) ve 1.3 (s. 3–5). | Hız, seviye, RZ formatı, word gap, bit sırası |
 | **[R3]** | Holt Integrated Circuits, *HI-8591 ARINC 429 Line Receiver*, DS8591 Rev. H, 03/2013. | Alıcı eşikleri, gecikmeler, VCC, VOH/VOL |
 | **[R4]** | Holt Integrated Circuits, *HI-8597 3.3V Single-Rail ARINC 429 Differential Line Driver*, DS8597 Rev. F, 07/2013. Değerler Rev. K (02/2017) ile karşılaştırıldı; aynıdır. | Driver gecikmeleri, eğimler, Vdiff, VIH/VIL |
 | **[R5]** | JEDEC JESD8C.01, LVTTL/LVCMOS 3.3 V arayüz standardı: VIL ≤ 0.8 V, VIH ≥ 2.0 V, VOH ≥ 2.4 V, VOL ≤ 0.4 V. | FPGA giriş/çıkış eşikleri |
+| **[R6]** | AIM GmbH, *ARINC429 Specification Tutorial*, v2.1, Kasım 2010 (ilk sürüm Temmuz 2001). [R1] Part 1'i özetler. "Cable Characteristics" (s. 10), "Transmission Characteristics" (s. 11), "Waveform Parameters" (s. 12). | X, Y, rise/fall toleransları ve ölçüm şekli; empedanslar |
 
 ### 1.1 Kaynaklardan doğrulanan ARINC 429 değerleri ([R2], s. 2–3)
 
@@ -37,22 +38,29 @@ Bu dokümanda her hesabın **neden gerektiği**, **hangi kaynağa dayandığı**
 | Word Gap | En az 4 bit süresi NULL | "separated by at least 4 bit times of null" |
 | Bit sırası | Label MSB önce; kalan 24 bit LSB önce | s. 4, Figure 4 |
 
-### 1.2 [R1]'den alınıp bu çalışmada birincil kaynaktan doğrulanamayan değerler
+### 1.2 Dalga formu zaman parametreleri ([R6], s. 12, "Waveform Parameters")
 
-Uygulama aşağıdaki zaman toleranslarını kullanır (`SpecProfile`):
-
-| Parametre | HS | LS |
+| Parametre | High Speed | Low Speed |
 |---|---|---|
-| Y, 1 bit süresi | 10 µs ±2.5 % | (1/R) ±2.5 % |
-| X, ½ bit (pulse) süresi | 5 µs ±5 % | Y/2 ±5 % |
-| Pulse rise time (10→90 %) | 1.5 ±0.5 µs | 10 ±5 µs |
-| Pulse fall time (90→10 %) | 1.5 ±0.5 µs | 10 ±5 µs |
+| Bit Rate | 100 kbps ±1 % | 12 – 14.5 kbps ±1 % |
+| 1 bit time (Y) | 10 µs ±2.5 % | (1/Bit rate) µs ±2.5 % |
+| ½ bit time (X) | 5 µs ±5 % | (1 bit time/2) ±5 % |
+| Rise Time | 1.5 µs ±0.5 µs | 10 µs ±5 µs |
+| Fall Time | 1.5 µs ±0.5 µs | 10 µs ±5 µs |
 
-Bu değerler ARINC 429 Part 1'in zamanlama tablosuna aittir. Doküman hazırlanırken tabloyu yayımlayan serbest erişimli bir satıcı belgesine ulaşılamadı. AIM, Abaco/Condor, DDC, Alta, Astronics ve Microsemi kaynakları ya erişime kapalıydı ya da kaldırılmıştı.
+Uygulamanın `SpecProfile` değerleri bu tabloyla birebir aynıdır. [R4] HI-8597 eğimleri (HS 1.0 / 1.5 / 2.0 µs, LS 5 / 10 / 15 µs) de aynı aralıklardır.
 
-Dolaylı bir doğrulama vardır: [R4] HI-8597 eğim süreleri **HS 1.0 / 1.5 / 2.0 µs** ve **LS 5.0 / 10.0 / 15.0 µs**'dir (Table 5). Bunlar yukarıdaki 1.5 ±0.5 ve 10 ±5 µs aralıklarıyla birebir aynıdır.
+**Ölçüm noktaları ([R6] s. 12 şekli).** Rise Time, dalga formunun %10 ve %90 seviyeleri arasında gösterilir; Fall Time da %90 ve %10 seviyeleri arasında.
+- **½ bit time (X):** rise-time aralığının başladığı noktadan fall-time aralığının başladığı noktaya kadar çizilir. Yani yükselen geçişin %10 noktasından düşen geçişin %10 noktasına (seviyenin %90'ı) kadardır.
+- **1 bit time (Y):** aynı yükselen noktadan bir sonraki bitin başlangıcına kadardır.
 
-> **Öneri:** Projede ARINC 429P1'in lisanslı bir kopyası varsa §1.2 tablosu ve X'in ölçüm referansı (§3.3) o kopyadan teyit edilmelidir. Uygulamada bu değerlerin hepsi Profil tablosundan değiştirilebilir.
+**Diğer değerler ([R6] s. 10):**
+- Kablo 78 Ω blendajlı bükümlü çift.
+- Verici çıkış empedansı 75 Ω ±5 Ω (A ve B hatlarına eşit bölünmüş). HI-8597'de her pinde 37.5 Ω seri direnç vardır; Rev. K'da 35…40 Ω. Toplam 70…80 Ω eder ve bu şartı sağlar [R4].
+- Alıcı giriş empedansı en az 8 kΩ.
+- Bir hatta en fazla 20 alıcı.
+
+> [R6] bir satıcı özetidir. Projede ARINC 429P1'in lisanslı bir kopyası varsa tablo ve şekil oradan da teyit edilebilir. Uygulamada bu değerlerin hepsi Profil tablosundan değiştirilebilir.
 
 ---
 
@@ -84,16 +92,18 @@ Bu yüzden uygulama her süre için en kötü durum (worst-case) penceresi **[MI
 
 | Sembol | Anlam | HS | LS 12.5k | LS 12–14.5k | Kaynak |
 |---|---|---|---|---|---|
-| R_MIN / R_NOM / R_MAX | Bit hızı (kbps) | 100 / 100 / 100 | 12.5 / 12.5 / 12.5 | 12 / 12.5 / 14.5 | [R2] |
-| δ_bit | Y toleransı | 0.025 | 0.025 | 0.025 | [R1] (§1.2) |
-| δ_½ | X toleransı | 0.05 | 0.05 | 0.05 | [R1] (§1.2) |
-| t_r, t_f (nom ± tol) | 10→90 % eğim (µs) | 1.5 ± 0.5 | 10 ± 5 | 10 ± 5 | [R1], [R4] ile tutarlı |
+| R_MIN / R_NOM / R_MAX | Bit hızı (kbps) | 100 / 100 / 100 | 12.5 / 12.5 / 12.5 | 12 / 12.5 / 14.5 | [R2], [R6] |
+| δ_bit | Y toleransı | 0.025 | 0.025 | 0.025 | [R6] s. 12 |
+| δ_½ | X toleransı | 0.05 | 0.05 | 0.05 | [R6] s. 12 |
+| t_r, t_f (nom ± tol) | 10→90 % eğim (µs) | 1.5 ± 0.5 | 10 ± 5 | 10 ± 5 | [R6] s. 12, [R4] |
 | A_MIN … A_MAX | Alıcı girişindeki genlik (V) | 6.5 … 13 | 6.5 … 13 | 6.5 … 13 | [R2] "RECEIVE", [R3] VDIN |
 | k | 10→90 % aralığı / tam rampa | 0.8 | 0.8 | 0.8 | Tanım |
 
 **k = 0.8 neden?** Rise time, rampanın %10'u ile %90'ı arasında ölçülür. Doğrusal bir rampada bu, toplam rampa süresinin %80'idir. Bu yüzden tam rampa süresi **T = t / 0.8** olur. Örneğin HS nominal için 1.5 / 0.8 = 1.875 µs.
 
-**±1 % hız toleransı neden ayrıca eklenmiyor?** HS'te R = 100 kHz ±1 % iken bit süresi 9.90…10.10 µs olur. Bu aralık, Y için kullanılan ±2.5 % penceresinin (9.75…10.25 µs) tamamen içinde kalır. ±2.5 % kullanmak hem daha geniş hem de muhafazakâr bir seçimdir.
+**±1 % hız toleransı neden ayrıca eklenmiyor?** HS'te R = 100 kHz ±1 % iken bit süresi 9.90…10.10 µs olur. Bu aralık, Y için kullanılan ±2.5 % penceresinin (9.75…10.25 µs) tamamen içinde kalır.
+
+LS'te durum aynıdır. [R6]'ya göre hız aralığı 12…14.5 kbps ±1 %, yani 11.88…14.645 kbps'tir. Bu hızlara karşılık gelen bit süreleri 68.28…84.18 µs'dir. Uygulamanın 12–14.5k penceresi ise 67.24…85.42 µs'dir ve bu aralığı kapsar.
 
 ### 3.2 Alıcı entegre: HI-8591 (`ICParams`)
 
@@ -117,7 +127,14 @@ ARINC'te X, darbenin "yüksek" süresidir. Bu süre kenarların hangi noktasınd
 | **ARINC (varsayılan)**, "Rise → Fall başlangıcı" | yükselen rampanın başı | düşen rampanın başı | 0 | 1 |
 | %50 – %50 | yükselen kenarın %50 noktası | düşen kenarın %50 noktası | 0.5 | 0.5 |
 
-> **Doğrulama notu:** ARINC 429P1'deki ölçüm şekli bu çalışmada görülemedi (§1.2). Varsayılan seçenek, uygulamanın daha önceki Excel tabanlı hesabından devralındı. Eğimler simetrikse (t_r = t_f) iki seçenekte de X aynı olur; fark yalnız asimetrik eğimlerde ortaya çıkar.
+> **Kaynakla karşılaştırma:** [R6] s. 12 şekline göre X, iki geçişin **%10 noktaları** arasında ölçülür (§1.2). Uygulamadaki "ARINC" seçeneği X'i rampanın **başından** (%0) ölçer (c_r = 0, c_f = 1).
+>
+> Şekle birebir karşılık gelen sabitler c_r = 0.1 ve c_f = 0.9'dur. Rampa, %10 noktasından 0.1·t/k kadar önce başlar. Bu yüzden x = V1/A − 0.1 ve y = 0.9 − VN/A olur.
+>
+> - **Eğimler eşitse** (t_r = t_f) iki tanım aynı X'i verir.
+> - **Worst-case köşelerde** eğimler farklı seçildiği için (Pmin'de t_r = 2, t_f = 1 µs) mevcut tanım pencereyi her iki yönde 0.1·|t_r − t_f|/k kadar geniş tutar: HS'te 0.125 µs, LS'te 1.25 µs.
+>
+> Bu fark muhafazakâr yöndedir: geçerli bir sinyali reddetmez, yalnız pencereyi biraz genişletir.
 
 ---
 
@@ -313,7 +330,7 @@ $$\Delta_{thr}(v)=\frac{(0.5-v)\,t_{f,FPGA}-(v-0.5)\,t_{r,FPGA}}{0.8}$$
   v = 0.7 için −1.5 ns, v = 0.3 için +1.5 ns çıkar. Yani etki nanosaniye mertebesindedir.
 - **Δ_drv = t_PHL − t_PLH, driver gecikme asimetrisi.** [R4] Table 5: t_phlx = t_plhx = **500 ns tipik**; MIN ve MAX **verilmemiştir**. Uygulama asimetriyi **±150 ns** varsayar (`skew_max`, mühendislik varsayımı, §9).
 
-**Ölçüm noktası.** [R4] Figure 2, t_plhx'i TX1IN kenarından VDIFF'in **%10** noktasına, t_phlx'i de düşen geçişin %10 noktasına (seviyenin %90'ı) kadar gösterir. Bu yüzden P_line, iki geçişin %10 noktaları arasındaki süredir. Bu tanım, §3.3'teki "rampa başlangıcından rampa başlangıcına" X tanımına karşılık gelir (eğimler eşitse aynıdır).
+**Ölçüm noktası.** [R4] Figure 2, t_plhx'i TX1IN kenarından VDIFF'in **%10** noktasına, t_phlx'i de düşen geçişin %10 noktasına (seviyenin %90'ı) kadar gösterir. Bu yüzden P_line, iki geçişin %10 noktaları arasındaki süredir. Bu tanım, [R6] s. 12'deki X tanımının (geçişlerin %10 noktaları arası) aynısıdır.
 
 | HS | MIN | NOM | MAX |
 |---|---|---|---|
@@ -356,7 +373,7 @@ Pulse ve null düz bölgelerinin pozitif olması, sinyalin tam genliğe (Vdiff �
 ## 6. Hesap zincirinin özeti
 
 ```
-ARINC profili ([R1]/[R2]) ─┐
+ARINC profili ([R2]/[R6]) ─┐
                            ├─► T_bit, T_½, t_r, t_f, A ─► E_r, E_f (eşik) ─┐
 HI-8591 ([R3]) ────────────┤                                                ├─► P, B, N (µs) ─► ε, ppm ─► floor/ceil ─► CUST_* / preset (clk)
 FPGA I/O ([R5]) ───────────┴─► v ─► D_r, D_f (gecikme) ─────────────────────┘
@@ -391,9 +408,9 @@ RX hesabının (`model.py`) bütün adımları elle yeniden türetildi ve sayıs
 
 | Değer | Durum |
 |---|---|
-| Bit hızları, seviyeler, 4 bit gap, RZ formatı | **Kaynakla doğrulandı** [R2] |
-| Y ±2.5 %, X ±5 %, rise/fall 1.5 ±0.5 ve 10 ±5 µs | [R1]'den alındı; **bu çalışmada birincil kaynaktan doğrulanamadı.** Eğimler [R4] ile tutarlıdır. |
-| X ölçüm referansı ("rampa başı → rampa başı") | **Doğrulanamadı**; uygulamada seçenekli. |
+| Bit hızları, seviyeler, 4 bit gap, RZ formatı | **Kaynakla doğrulandı** [R2], [R6] s. 10–11 |
+| Y ±2.5 %, X ±5 %, rise/fall 1.5 ±0.5 ve 10 ±5 µs | **Kaynakla doğrulandı** [R6] s. 12; eğimler [R4] ile aynıdır. |
+| X ölçüm referansı | [R6] şekli: geçişlerin %10 noktaları arası. TX hesabı bu tanımı kullanır. RX "ARINC" seçeneği rampa başını (%0) kullanır; bu muhafazakârdır (§3.3). |
 | HI-8591: V1_MAX 6.5 V, VN_MIN 2.5 V, nominal 6.0 V ve 3.3 V, t_P TYP 600 / MAX 1000 ns, t_rr/t_fr 15/50 ns, VCC ±10 %, VOH/VOL | **Datasheet garantisi / tipik** [R3] |
 | HI-8591: V1_MIN 5.5 V, VN_MAX 4.0 V | **Varsayım** (datasheet yalnız "just below 6.5 V" ve "just above 2.5 V" der) |
 | HI-8591: t_P MIN = 0, t_rr/t_fr MIN = 0 | **Fiziksel alt sınır** (datasheet'te "–") |
