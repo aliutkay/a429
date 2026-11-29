@@ -1,4 +1,6 @@
-// tb_cosim.v: arinc429_ip RTL eş-simülasyonu (Python <-> iverilog, isimli FIFO üzerinden komut protokolü)
+// tb_cosim.v: arinc429_ip RTL eş-simülasyonu (Python <-> iverilog / Verilator, satır tabanlı komut protokolü)
+//   Taşıma: +CMD=<yol> +RSP=<yol> ile isimli FIFO (Linux/macOS) veya +STDIO ile süreç stdin/stdout'u
+//   (Windows; işletim sisteminden bağımsız).
 //   W <off_hex> <val_hex>  -> "K"           AXI4-Lite yazma
 //   R <off_hex>            -> "D <hex>"     AXI4-Lite okuma
 //   T <clk_dec>            -> "K"           saat ilerlet
@@ -38,10 +40,15 @@ module tb_cosim;
   integer fc, fr, n, i; reg [8*4-1:0] cmd; reg [31:0] a, v; reg [8*512-1:0] cpath, rpath;
   initial begin
     for (i = 0; i < NRX; i = i + 1) mode[i] = 0;
-    if (!$value$plusargs("CMD=%s", cpath)) cpath = "cmd.fifo";
-    if (!$value$plusargs("RSP=%s", rpath)) rpath = "rsp.fifo";
-    fr = $fopen(rpath, "w");
-    fc = $fopen(cpath, "r");
+    if ($test$plusargs("STDIO")) begin
+      fc = 32'h8000_0000;                        // STDIN
+      fr = 32'h8000_0001;                        // STDOUT
+    end else begin
+      if (!$value$plusargs("CMD=%s", cpath)) cpath = "cmd.fifo";
+      if (!$value$plusargs("RSP=%s", rpath)) rpath = "rsp.fifo";
+      fr = $fopen(rpath, "w");
+      fc = $fopen(cpath, "r");
+    end
     repeat (5) @(posedge clk); rstn = 1; repeat (5) @(posedge clk);
     $fdisplay(fr, "READY %0d", NRX); $fflush(fr);
     forever begin

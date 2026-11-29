@@ -6,6 +6,8 @@ Kart yokken uygulamanın ve Test menüsünün gerçek RTL davranışına karşı
     CosimClient(num_rx=2)             # testlerde
 
 Gerekenler: ghdl (mcode/llvm), iverilog / vvp ve AXIL Studio'nun ürettiği vhdl/axil/arinc429_axil*.v.
+Taşıma: isimli FIFO (os.mkfifo olan Linux/macOS) ya da simülatörün stdin/stdout'u (Windows).
+Protokol her iki durumda da aynıdır (tools/cosim/tb_cosim.v).
 Zaman yalnızca komutlarla ilerler: ``advance_us(us)`` (Test menüsü bekleme yerine bunu kullanır).
 RX hat bağlantısı ``set_rx_wiring(rx, mode)``: "loop", "open" (00), "inverted" (boşta 11), "swapped" (A/B ters).
 """
@@ -14,6 +16,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 
@@ -22,6 +25,9 @@ from . import ipmap
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CLK_HZ = 50_000_000
 WIRING = {"loop": 0, "open": 1, "inverted": 2, "swapped": 3}
+_EXE = ".exe" if os.name == "nt" else ""
+# Simülatörün protokol yanıtları; stdout'a yazılan diğer satırlar ($display vb.) yok sayılır
+_RSP_PREFIX = ("READY", "K", "D", "E")
 
 _RTL = [
     "a429_pkg.vhd", "a429_presets_pkg.vhd", "a429_rst_sync.vhd", "a429_timestamp.vhd", "a429_sdp_ram.vhd",
@@ -51,7 +57,7 @@ def build(num_rx: int = 1, workdir: str | None = None) -> str:
     work = workdir or os.path.join(tempfile.gettempdir(), f"a429_cosim_rx{num_rx}")
     os.makedirs(work, exist_ok=True)
     use_vl = bool(shutil.which("verilator"))
-    vvp = os.path.join(work, "vl", "obj_dir", "tbv") if use_vl else os.path.join(work, "tb_cosim.vvp")
+    vvp = os.path.join(work, "vl", "obj_dir", "tbv" + _EXE) if use_vl else os.path.join(work, "tb_cosim.vvp")
     srcs = [os.path.join(ROOT, "vhdl", "rtl", f) for f in _RTL] + [os.path.join(ROOT, "tools", "cosim", "tb_cosim.v"),
                                                                    os.path.join(ROOT, "a429", "ipmap.py")]
     axil_dir = os.path.join(ROOT, "vhdl", "axil")
@@ -65,7 +71,7 @@ def build(num_rx: int = 1, workdir: str | None = None) -> str:
         studio = os.environ.get("AXIL_STUDIO", "")
         if not studio:
             raise CosimError(f"{num_rx} RX için AXIL slave yeniden üretilmeli: AXIL_STUDIO=<axil-studio yolu> verin.")
-        subprocess.run(["python3", os.path.join(ROOT, "vhdl", "scripts", "gen_axil_spec.py"), "-o", gen,
+        subprocess.run([sys.executable, os.path.join(ROOT, "vhdl", "scripts", "gen_axil_spec.py"), "-o", gen,
                         "--num-rx", str(num_rx), "--top-vhd", os.path.join(gen, "arinc429_ip.vhd"),
                         "--library", "", "--axil-studio", studio], check=True, capture_output=True)
         axil_dir, top = gen, os.path.join(gen, "arinc429_ip.vhd")
@@ -121,26 +127,44 @@ class CosimClient:
         self.sim_cycles = 0
         self._lk = threading.Lock()
         self._tmp = tempfile.mkdtemp(prefix="a429cosim_")
-        cmd, rsp = os.path.join(self._tmp, "cmd"), os.path.join(self._tmp, "rsp")
-        os.mkfifo(cmd)
-        os.mkfifo(rsp)
-        argv = [vvp] if vvp.endswith("tbv") else ["vvp", "-n", vvp]
-        self._proc = subprocess.Popen(argv + [f"+CMD={cmd}", f"+RSP={rsp}"],
-                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self._rsp = open(rsp, "r", encoding="ascii")
-        self._cmd = open(cmd, "w", encoding="ascii")
-        ready = self._rsp.readline().strip()
+        argv = ["vvp", "-n", vvp] if vvp.endswith(".vvp") else [vvp]
+        if hasattr(os, "mkfifo"):
+            # Linux / macOS: isimli FIFO (simülatörün stdout'u serbest kalır)
+            cmd, rsp = os.path.join(self._tmp, "cmd"), os.path.join(self._tmp, "rsp")
+            os.mkfifo(cmd)
+            os.mkfifo(rsp)
+            self._proc = subprocess.Popen(argv + [f"+CMD={cmd}", f"+RSP={rsp}"],
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._rsp = open(rsp, "r", encoding="ascii")
+            self._cmd = open(cmd, "w", encoding="ascii")
+        else:
+            # Windows (os.mkfifo yok): simülatörün stdin / stdout'u (+STDIO)
+            self._proc = subprocess.Popen(argv + ["+STDIO"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                          stderr=subprocess.DEVNULL, text=True, encoding="ascii",
+                                          errors="replace", bufsize=1)
+            self._cmd, self._rsp = self._proc.stdin, self._proc.stdout
+        ready = self._readline()
         if not ready.startswith("READY"):
             raise CosimError(f"Simülasyon başlamadı: {ready!r}")
 
     # ---- protokol
+    def _readline(self) -> str:
+        """Bir sonraki protokol yanıtını döner (stdout'taki diğer satırları atlar); akış biterse ""."""
+        while True:
+            r = self._rsp.readline()
+            if not r:
+                return ""
+            r = r.strip()
+            if r.startswith(_RSP_PREFIX):
+                return r
+
     def _x(self, line: str) -> str:
         with self._lk:
             if self._proc.poll() is not None:
                 raise CosimError("RTL simülasyonu sonlandı.")
             self._cmd.write(line + "\n")
             self._cmd.flush()
-            r = self._rsp.readline().strip()
+            r = self._readline()
         if not r or r[0] == "E":
             raise CosimError(f"Simülasyon yanıtı: {r!r}")
         return r
