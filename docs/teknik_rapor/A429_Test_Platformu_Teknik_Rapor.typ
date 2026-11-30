@@ -12,22 +12,19 @@
   title: "ARINC-429 Arayüzlerinin Test ve Doğrulaması için Yapılandırılabilir FPGA IP Çekirdeği ve Analiz Uygulaması Geliştirilmesi",
   keywords: ("ARINC-429", "FPGA IP çekirdeği", "test ve doğrulama", "hata yeri tespiti", "bit diyagnostik"),
 )
-#set page(
-  paper: "a4",
-  margin: (x: 2.3cm, top: 2.6cm, bottom: 2.4cm),
-  header: context {
-    if counter(page).get().first() > 1 [
-      #set text(8.5pt, fill: luma(90))
-      #title-short #h(1fr) Teknik Rapor · #rev
-      #v(-6pt)
-      #line(length: 100%, stroke: 0.4pt + luma(150))
-    ]
-  },
-  footer: context [
-    #set text(8.5pt, fill: luma(90))
-    #h(1fr) #counter(page).display("1 / 1", both: true) #h(1fr)
-  ],
-)
+#let body-header = {
+  set text(8.5pt, fill: luma(90))
+  title-short
+  h(1fr)
+  [Teknik Rapor · #rev]
+  v(-6pt)
+  line(length: 100%, stroke: 0.4pt + luma(150))
+}
+#let page-footer = context {
+  set text(8.5pt, fill: luma(90))
+  align(center, counter(page).display())
+}
+#set page(paper: "a4", margin: (x: 2.3cm, top: 2.6cm, bottom: 2.4cm), numbering: none, header: none, footer: none)
 #set text(font: "New Computer Modern", size: 10.5pt, lang: "tr")
 #set par(justify: true, leading: 0.62em, first-line-indent: 0em, spacing: 0.95em)
 #set heading(numbering: "1.1.1")
@@ -84,21 +81,30 @@
 #let shot(file, w: 100%) = box(stroke: 0.5pt + luma(170), inset: 0pt, image("shots/" + file + ".png", width: w))
 
 // ------------------------------------------------------------------ başlık bloğu
+// Kapak sayfası
+#v(4.2cm)
 #align(center)[
-  #v(0.3cm)
-  #text(8.5pt, tracking: 1.5pt, fill: luma(90))[TEKNİK RAPOR]
-  #v(0.35cm)
-  #text(16pt, weight: "bold")[ARINC-429 Arayüzlerinin Test ve Doğrulaması için \ Yapılandırılabilir FPGA IP Çekirdeği ve \ Analiz Uygulaması Geliştirilmesi]
-  #v(0.35cm)
-  #text(10pt)[#rev · #rev-date]
+  #text(9pt, tracking: 2pt, fill: luma(90))[TEKNİK RAPOR]
+  #v(0.9cm)
+  #line(length: 70%, stroke: 0.6pt + luma(120))
+  #v(0.6cm)
+  #text(17pt, weight: "bold")[ARINC-429 Arayüzlerinin Test ve Doğrulaması için \ Yapılandırılabilir FPGA IP Çekirdeği ve \ Analiz Uygulaması Geliştirilmesi]
+  #v(0.6cm)
+  #line(length: 70%, stroke: 0.6pt + luma(120))
+  #v(1.2cm)
+  #text(11pt)[FPGA IP Çekirdeği · #app-full]
+  #v(4.5cm)
+  #text(10.5pt)[#rev \ #rev-date]
 ]
-#v(0.5cm)
 
-#block(width: 100%, inset: (x: 1.0cm))[
+// Ön kısım: romen rakamlı sayfa numaraları
+#pagebreak()
+#set page(numbering: "i", footer: page-footer)
+#counter(page).update(1)
+
+#heading(numbering: none, outlined: true)[Özet]
+#block(width: 100%)[
   #set par(justify: true)
-  #set text(9.8pt)
-  #align(center)[*Özet*]
-  #v(0.1em)
   ARINC-429, havacılık sistemlerinde ekipmanlar arasında sayısal veri aktarımı için yaygın olarak kullanılan bir haberleşme standardıdır. Bu arayüzlerin test ve doğrulamasında iki konu birlikte ele alınmalıdır: standarda uymayan hatalı sinyallerin güvenilir biçimde tespit edilmesi ve tespit edilen hatanın kaynağının belirlenmesi. Bir hata; sinyali üreten hat sürücü entegresinden, sinyali alan hat alıcı entegresinden, FPGA tasarımından veya kablolamadan kaynaklanabilir.
 
   FPGA, ARINC-429 hattındaki sinyali doğrudan gözlemleyemez; sinyali hat alıcı entegresinin çıkışı üzerinden okur. Bu nedenle FPGA'da ölçülen bit süreleri, kullanılan entegrelerin özelliklerine bağlı olarak standartta tanımlanan değerlerden farklılaşır. Sınırları yalnızca standarttaki değerlere göre belirlenen bir test düzeneği, uygun sinyalleri reddedebilir veya hatalı sinyalleri kabul edebilir. Ayrıca yalnızca geçti/kaldı sonucu veren bir test, hatanın hangi kanalda, hangi veri bitinde ve ne zaman oluştuğunu göstermez.
@@ -117,31 +123,42 @@
   *Anahtar kelimeler:* ARINC-429, FPGA IP çekirdeği, test ve doğrulama, hata yeri tespiti, bit diyagnostik, zamanlama analizi, hata enjeksiyonu, senaryo tabanlı test.
 ]
 
-#v(0.4cm)
-#line(length: 100%, stroke: 0.4pt + luma(150))
-#outline(title: [İçindekiler], indent: 1.2em, depth: 2)
-#line(length: 100%, stroke: 0.4pt + luma(150))
+#pagebreak()
+#[
+  #set text(10pt)
+  #set par(leading: 0.55em, spacing: 0.7em)
+  #outline(title: [İçindekiler], indent: 1.2em, depth: 2)
+]
 
 // ================================================================== SEMBOLLER VE TERİMLER
+#pagebreak()
 #heading(numbering: none)[Semboller ve terimler]
 
 Raporda İngilizce terimler teknik literatürdeki yaygın Türkçe karşılıklarıyla yazılmıştır; karşılıklar @tab:terim'de verilmiştir. Kısaltmalar (FPGA, RX, TX, TX BIT), ARINC-429 alan adları (Label, SDI, Data, SSM, Parity), hat seviyeleri (HIGH, NULL, LOW), hata bayrağı adları ve yazmaç adları özgün biçimleriyle kullanılmıştır.
 
 #figure(
   table(
-    columns: (1fr, 1fr, 1fr, 1fr),
-    align: (left, left, left, left),
+    columns: (auto, auto),
+    align: (left, left),
     toprule,
-    table.header([*Türkçe*], [*İngilizce*], [*Türkçe*], [*İngilizce*]),
+    table.header([*Türkçe terim*], [*İngilizce karşılığı*]),
     midrule,
-    [veri paketi], [word], [hat alıcı], [line receiver],
-    [bit süresi], [bit time], [hat sürücü], [line driver],
-    [½ bit süresi], [½ bit time], [IP çekirdeği], [IP core],
-    [boşluk (paketler arası)], [gap], [yazmaç], [register],
-    [anlık bozulma], [glitch], [kayıt birimi], [logger],
-    [bit diyagnostik], [bit diagnostic], [geri döngü], [loopback],
-    [çözücü], [decoder], [hata enjeksiyonu], [fault injection],
-    [hata yeri tespiti], [fault localization], [zaman damgası], [timestamp],
+    [veri paketi], [word],
+    [bit süresi], [bit time],
+    [½ bit süresi], [½ bit time],
+    [boşluk (paketler arası)], [gap],
+    [anlık bozulma], [glitch],
+    [bit diyagnostik], [bit diagnostic],
+    [çözücü], [decoder],
+    [hata yeri tespiti], [fault localization],
+    [hat alıcı], [line receiver],
+    [hat sürücü], [line driver],
+    [IP çekirdeği], [IP core],
+    [yazmaç], [register],
+    [kayıt birimi], [logger],
+    [geri döngü], [loopback],
+    [hata enjeksiyonu], [fault injection],
+    [zaman damgası], [timestamp],
     botrule,
   ),
   caption: [Terimler ve İngilizce karşılıkları.],
@@ -150,49 +167,52 @@ Raporda İngilizce terimler teknik literatürdeki yaygın Türkçe karşılıkla
 #show figure.where(kind: table): set block(breakable: true)
 #figure(
   table(
-    columns: (auto, 1fr, auto, auto),
-    align: (left, left, left, center),
+    columns: (auto, 1fr, auto),
+    align: (left, left, center),
     toprule,
-    table.header([*Sembol*], [*Tanım*], [*Kod adı*], [*Birim*]),
+    table.header([*Sembol*], [*Tanım*], [*Birim*]),
     midrule,
-    table.cell(colspan: 4)[_ARINC-429 profili_],
-    $R_"MIN", R_"NOM", R_"MAX"$, [Profilin en düşük, nominal ve en yüksek bit hızı], [`rate_*`], [kbps],
-    $Y = T_"bit"$, [Bit süresi: yükselen rampa başından sonraki bitin rampa başına], [`tbit`], [µs],
-    $X = T_(1\/2)$, [½ bit süresi: yükselen rampa başından düşen rampa başına (HIGH/LOW kısmı)], [`thalf`], [µs],
-    $delta_"bit", delta_(1\/2)$, [$Y$ ve $X$ bağıl toleransları (0.025; 0.05)], [`bit_tol`, `half_tol`], [—],
-    $t_r, t_f$, [Yükselme / düşme süresi, %10–%90 aralığı], [`rise`, `fall`], [µs],
-    $T_r, T_f$, [Tam rampa süresi (%0–%100), $T = t\/k$], [`Tr`, `Tf`], [µs],
-    $k$, [%10–%90 aralığının tam rampaya oranı (0.8)], [`k`], [—],
-    $A$, [Hat alıcı girişindeki diferansiyel genlik], [`amp_*`], [V],
-    table.cell(colspan: 4)[_Hat alıcı (HI-8591) ve FPGA_],
-    $V_1, V_N$, [Veri (ONE/ZERO) ve NULL karar eşikleri], [`v_one`, `v_null`], [V],
-    $c_r, c_f$, [$X$ başlangıç ve bitiş noktalarının rampa üzerindeki konumu], [`cr`, `cf`], [—],
-    $E_r, E_f$, [Yükselen / düşen kenar eşik sapması], [`redge`, `fedge`], [µs],
-    $t_"PLH", t_"PHL"$, [Hat alıcı yayılım gecikmeleri], [`tplh`, `tphl`], [ns],
-    $t_"rr", t_"fr"$, [Hat alıcı çıkışının %10–%90 geçiş süreleri], [`trr`, `tfr`], [ns],
-    $v$, [FPGA giriş eşiğinin hat alıcı çıkış salınımına oranı], [`fv`], [—],
-    $G_r, G_f$, [Eşik anından FPGA algılamasına kenar gecikmesi fonksiyonu], [`_edge`], [ns],
-    $D_r, D_f$, [Seçilen köşedeki kenar gecikmeleri], [`drise`, `dfall`], [µs],
-    $P$, [FPGA'da ölçülen HIGH/LOW süresi], [`pulse`], [µs],
-    $N$, [FPGA'da ölçülen NULL süresi], [`null`], [µs],
-    $B$, [FPGA'da ölçülen bit süresi], [`bit`], [µs],
-    table.cell(colspan: 4)[_Saat ve sayaç_],
-    $f, f_"lo", f_"hi"$, [Sistem saati ve ±ppm toleranslı uçları], [`clk_mhz`, `flo`, `fhi`], [MHz],
-    $epsilon$, [Test toleransı (güvenlik payı)], [`err`], [—],
-    $C$, [Saat çevrimi cinsinden sınır değeri], [`c[...]`], [clk],
-    table.cell(colspan: 4)[_Hat sürücü (HI-8597)_],
-    $P_"FPGA"$, [FPGA'nın ürettiği HIGH/LOW süresi], [`fpga_pulse`], [µs],
-    $Delta_"thr", Delta_"drv"$, [FPGA → hat sürücü eşik kayması, hat sürücü gecikme asimetrisi], [`d_thr`, `d_drv`], [µs],
-    $P_"line"$, [Hattaki HIGH/LOW süresi, %10 → %10 noktaları arası (HI-8597 tanımı)], [`line_pulse`], [µs],
-    $X_"line"$, [Hattaki ½ bit süresi, ARINC-429 standart tanımı], [`line_x`], [µs],
+    table.cell(colspan: 3)[_ARINC-429 profili_],
+    $R_"MIN", R_"NOM", R_"MAX"$, [Profilin en düşük, nominal ve en yüksek bit hızı], [kbps],
+    $Y = T_"bit"$, [Bit süresi: yükselen rampa başından sonraki bitin rampa başına], [µs],
+    $X = T_(1\/2)$, [½ bit süresi: yükselen rampa başından düşen rampa başına (HIGH/LOW kısmı)], [µs],
+    $delta_"bit", delta_(1\/2)$, [$Y$ ve $X$ bağıl toleransları (0.025; 0.05)], [—],
+    $t_r, t_f$, [Yükselme / düşme süresi, %10–%90 aralığı], [µs],
+    $T_r, T_f$, [Tam rampa süresi (%0–%100), $T = t\/k$], [µs],
+    $k$, [%10–%90 aralığının tam rampaya oranı (0.8)], [—],
+    $A$, [Hat alıcı girişindeki diferansiyel genlik], [V],
+    table.cell(colspan: 3)[_Hat alıcı (HI-8591) ve FPGA_],
+    $V_1, V_N$, [Veri (ONE/ZERO) ve NULL karar eşikleri], [V],
+    $c_r, c_f$, [$X$ başlangıç ve bitiş noktalarının rampa üzerindeki konumu], [—],
+    $E_r, E_f$, [Yükselen / düşen kenar eşik sapması], [µs],
+    $t_"PLH", t_"PHL"$, [Hat alıcı yayılım gecikmeleri], [ns],
+    $t_"rr", t_"fr"$, [Hat alıcı çıkışının %10–%90 geçiş süreleri], [ns],
+    $v$, [FPGA giriş eşiğinin hat alıcı çıkış salınımına oranı], [—],
+    $G_r, G_f$, [Eşik anından FPGA algılamasına kenar gecikmesi fonksiyonu], [ns],
+    $D_r, D_f$, [Seçilen köşedeki kenar gecikmeleri], [µs],
+    $P$, [FPGA'da ölçülen HIGH/LOW süresi], [µs],
+    $N$, [FPGA'da ölçülen NULL süresi], [µs],
+    $B$, [FPGA'da ölçülen bit süresi], [µs],
+    table.cell(colspan: 3)[_Saat ve sayaç_],
+    $f, f_"lo", f_"hi"$, [Sistem saati ve ±ppm toleranslı uçları], [MHz],
+    $epsilon$, [Test toleransı (güvenlik payı)], [—],
+    $C$, [Saat çevrimi cinsinden sınır değeri], [clk],
+    table.cell(colspan: 3)[_Hat sürücü (HI-8597)_],
+    $P_"FPGA"$, [FPGA'nın ürettiği HIGH/LOW süresi], [µs],
+    $Delta_"thr", Delta_"drv"$, [FPGA → hat sürücü eşik kayması, hat sürücü gecikme asimetrisi], [µs],
+    $P_"line"$, [Hattaki HIGH/LOW süresi, %10 → %10 noktaları arası (HI-8597 tanımı)], [µs],
+    $X_"line"$, [Hattaki ½ bit süresi, ARINC-429 standart tanımı], [µs],
     botrule,
   ),
-  caption: [Raporda kullanılan semboller. MIN / NOM / MAX üçlüleri kodda `(min, nom, max)` biçiminde tutulur.],
+  caption: [Raporda kullanılan semboller. MIN / NOM / MAX sırasıyla en küçük, nominal ve en büyük değeri gösterir.],
   kind: table,
 ) <tab:semboller>
 #show figure.where(kind: table): set block(breakable: false)
 
-// ================================================================== 1 GİRİŞ
+// ================================================================== 1 GİRİŞ (gövde: arap rakamlı sayfa numaraları)
+#pagebreak()
+#set page(numbering: "1", header: body-header, footer: page-footer)
+#counter(page).update(1)
 = Giriş <sec:giris>
 
 == Arka plan
@@ -205,7 +225,9 @@ Bu raporda, bu iki ihtiyacı birlikte karşılamak için geliştirilen yapıland
 
 == Problem tanımı
 
-*FPGA hattı doğrudan gözlemleyemez.* ARINC-429'un zaman sınırları hat üzerinde tanımlıdır. FPGA ise hattaki analog sinyali değil, hat alıcı entegresinin ürettiği lojik sinyali okur. Bu iki sinyal arasındaki fark dört etkiden kaynaklanır:
+=== FPGA hattı doğrudan gözlemleyemez
+
+ARINC-429'un zaman sınırları hat üzerinde tanımlıdır. FPGA ise hattaki analog sinyali değil, hat alıcı entegresinin ürettiği lojik sinyali okur. Bu iki sinyal arasındaki fark dört etkiden kaynaklanır:
 
 - eğimli kenarlar ile hat alıcının karar eşiklerinin kesişim anları,
 - hat alıcı entegrenin yayılım gecikmeleri,
@@ -214,19 +236,25 @@ Bu raporda, bu iki ihtiyacı birlikte karşılamak için geliştirilen yapıland
 
 Bu etkilerin toplamı küçük değildir. Yüksek hızda 4.75–5.25 µs olan ½ bit süresi aralığı, FPGA girişinde 1.72–7.76 µs aralığına genişleyebilir; düşük hızda 38–42 µs olan aralık 20.6–55.5 µs olur (@sec:zaman). Sınırları yalnızca standarttaki değerlere göre belirlenen bir test düzeneği uygun sinyalleri reddedebilir; sınırları deneme yanılmayla genişletilmiş bir düzenek ise hatalı sinyalleri kabul edebilir.
 
-*Sınırlar entegreye bağlıdır.* Doğru kabul sınırları; hat alıcı entegrenin eşik gerilimlerine, yayılım gecikmelerine ve çıkış geçiş sürelerine, FPGA'nın giriş standardına, sistem saatine ve verici tarafında hat sürücünün kenar eğimleri ile gecikmelerine bağlıdır. Bu bileşenlerden biri değiştiğinde sınırların yeniden hesaplanması gerekir. Hesap çok sayıda en kötü durum koşulu, yuvarlama yönü ve ölçüm noktası yorumu içerdiğinden elle yapıldığında hataya açıktır.
+=== Kabul sınırları entegreye bağlıdır
 
-*Geçti/kaldı sonucu yetersizdir.* Yalnızca geçti veya kaldı sonucu veren bir test, hatanın hangi kanalda, hangi veri bitinde ve ne zaman oluştuğunu göstermez. Bu bilgi olmadan hatanın hat sürücüden mi, hat alıcıdan mı, FPGA tasarımından mı yoksa kablolamadan mı kaynaklandığı belirlenemez.
+Doğru kabul sınırları; hat alıcı entegrenin eşik gerilimlerine, yayılım gecikmelerine ve çıkış geçiş sürelerine, FPGA'nın giriş standardına, sistem saatine ve verici tarafında hat sürücünün kenar eğimleri ile gecikmelerine bağlıdır. Bu bileşenlerden biri değiştiğinde sınırların yeniden hesaplanması gerekir. Hesap çok sayıda en kötü durum koşulu, yuvarlama yönü ve ölçüm noktası yorumu içerdiğinden elle yapıldığında hataya açıktır.
 
-*Farklı test amaçları farklı ayar gerektirir.* Kabul testi standarda uygun her sinyalin kabul edildiğini, sınır testi alıcının sınırın hemen içinde ve dışında doğru karar verdiğini, hata enjeksiyonu testi ise Parity hatası, boşluk ihlali ve hız uyuşmazlığı gibi durumların doğru sınıflandırıldığını göstermelidir. Uzun süreli testlerde ise arayüzün bilgisayara bağlı kalmadan izlenmesi gerekir.
+=== Geçti/kaldı sonucu yetersizdir
+
+Yalnızca geçti veya kaldı sonucu veren bir test, hatanın hangi kanalda, hangi veri bitinde ve ne zaman oluştuğunu göstermez. Bu bilgi olmadan hatanın hat sürücüden mi, hat alıcıdan mı, FPGA tasarımından mı yoksa kablolamadan mı kaynaklandığı belirlenemez.
+
+=== Farklı test amaçları farklı ayar gerektirir
+
+Kabul testi standarda uygun her sinyalin kabul edildiğini, sınır testi alıcının sınırın hemen içinde ve dışında doğru karar verdiğini, hata enjeksiyonu testi ise Parity hatası, boşluk ihlali ve hız uyuşmazlığı gibi durumların doğru sınıflandırıldığını göstermelidir. Uzun süreli testlerde ise arayüzün bilgisayara bağlı kalmadan izlenmesi gerekir.
 
 == Önerilen yaklaşım
 
 Çalışmada geliştirilen platform, üç bileşenin birlikte çalışmasına dayanır (@fig:akis):
 
-- *Zamanlama analizi.* Hat alıcının kabul etmesi gereken en kısa ve en uzun süreler, sinyal zincirindeki her elemanın kenar zamanlamasında yol açtığı sapma ayrı ayrı modellenerek ve bu sapmalar en kötü durum koşullarında birleştirilerek hesaplanır (@sec:zaman).
-- *FPGA IP çekirdeği.* Hesaplanan sınırları çalışma sırasında uygular; hataları türüne ve oluştuğu bite göre kaydeder, her bitin sürelerini ölçer ve bilerek hatalı sinyal üretebilir (@sec:ip).
-- *Uygulama.* Bileşen profillerinden sınırları hesaplar, IP çekirdeğine yükler, test senaryolarını üç farklı ortamda yürütür, kayıtları analiz eder ve hatanın olası kaynağını raporlar (@sec:app, @sec:senaryo).
+- Zamanlama analizi. Hat alıcının kabul etmesi gereken en kısa ve en uzun süreler, sinyal zincirindeki her elemanın kenar zamanlamasında yol açtığı sapma ayrı ayrı modellenerek ve bu sapmalar en kötü durum koşullarında birleştirilerek hesaplanır (@sec:zaman).
+- FPGA IP çekirdeği. Hesaplanan sınırları çalışma sırasında uygular; hataları türüne ve oluştuğu bite göre kaydeder, her bitin sürelerini ölçer ve bilerek hatalı sinyal üretebilir (@sec:ip).
+- Uygulama. Bileşen profillerinden sınırları hesaplar, IP çekirdeğine yükler, test senaryolarını üç farklı ortamda yürütür, kayıtları analiz eder ve hatanın olası kaynağını raporlar (@sec:app, @sec:senaryo).
 
 #figure(
   image("fig/f11_senaryo_akisi.svg", width: 100%),
@@ -360,10 +388,10 @@ $ t_r = t(0.9 A) - t(0.1 A) quad "(yükselen)", quad quad t_f = t(0.1 A) - t(0.9
 
 IP çekirdeği (`arinc429_ip`, sürüm 2.1.0), AXI4-Lite arayüzü üzerinden yapılandırılan ve okunan, tek saat alanında çalışan bir FPGA tasarımıdır (@fig:ip). Dört bölümden oluşur:
 
-- *Verici (TX) kanalı:* veri paketini oluşturur, gönderim zamanını belirler ve hattı sürer.
-- *Verici geri okuma (TX BIT) kanalı:* verici hattını kart üzerindeki ayrı bir hat alıcı ile dinler ve gönderilen her veri paketini geri okunan değerle karşılaştırır.
-- *Alıcı (RX) kanalları:* sentez öncesinde 0 ile 16 arasında seçilebilen sayıda bağımsız alıcı.
-- *Ortak bloklar:* reset senkronizörü ve bütün kayıtlarda ortak zaman tabanı olarak kullanılan 64 bit zaman damgası.
+- Verici (TX) kanalı: veri paketini oluşturur, gönderim zamanını belirler ve hattı sürer.
+- Verici geri okuma (TX BIT) kanalı: verici hattını kart üzerindeki ayrı bir hat alıcı ile dinler ve gönderilen her veri paketini geri okunan değerle karşılaştırır.
+- Alıcı (RX) kanalları: sentez öncesinde 0 ile 16 arasında seçilebilen sayıda bağımsız alıcı.
+- Ortak bloklar: reset senkronizörü ve bütün kayıtlarda ortak zaman tabanı olarak kullanılan 64 bit zaman damgası.
 
 AXI4-Lite arayüzü, AXIL Studio aracı ile yazmaç haritasından otomatik üretilir. Yazmaç haritasının tek kaynağı uygulama ile paylaşılan `a429/ipmap.py` dosyasıdır; böylece donanım, uygulama ve simülatör her zaman aynı haritayı kullanır. IP çekirdeği `IP_ID`, `IP_VERSION`, `CAPS`, `CAPS_MEM` ve `CLK_HZ` yazmaçlarıyla kimliğini, kanal sayısını, bellek derinliklerini ve sistem saatini bildirir; uygulama bu bilgilerle kendini IP çekirdeğine uyarlar.
 
@@ -491,9 +519,9 @@ Bütün kayıtlar aynı 64 bit zaman damgasını kullanır. Zaman damgası saat 
 
 Verici kanalı üç seçiciyle yapılandırılır:
 
-- *Veri paketi kaynağı:* Label, SDI, Data, SSM alanlarından ve seçilebilir Parity türünden paket oluşturan *paket oluşturucu* ya da doğrudan yazılan 32 bit değer.
-- *Gönderim tetiği:* başlangıç gecikmesi, paketler arası süre ve paket sayısı ayarlanabilen *zamanlayıcı* ya da tek gönderim komutu.
-- *Hattı süren blok:* HIGH/LOW, NULL ve boşluk sürelerini saat çevrimi doğruluğunda üreten *gönderici* ya da hattı doğrudan HIGH, LOW, NULL veya yüksek empedans durumuna getiren *hat zorlama* işlevi.
+- Veri paketi kaynağı: Label, SDI, Data, SSM alanlarından ve seçilebilir Parity türünden paket oluşturan *paket oluşturucu* ya da doğrudan yazılan 32 bit değer.
+- Gönderim tetiği: başlangıç gecikmesi, paketler arası süre ve paket sayısı ayarlanabilen *zamanlayıcı* ya da tek gönderim komutu.
+- Hattı süren blok: HIGH/LOW, NULL ve boşluk sürelerini saat çevrimi doğruluğunda üreten *gönderici* ya da hattı doğrudan HIGH, LOW, NULL veya yüksek empedans durumuna getiren *hat zorlama* işlevi.
 
 Bu seçiciler, verici kanalının bilerek hatalı sinyal üretmesini sağlar: ters Parity, standarttan kısa boşluk, alıcıyla uyumsuz bit hızı veya sınırın hemen içinde ya da dışında kalan HIGH/LOW süresi. Böylece alıcının her hata türünü doğru tespit edip etmediği sınanır (@sec:senaryo).
 
@@ -543,9 +571,9 @@ IP çekirdeğinin işlevsel doğruluğu 20 VHDL birim/entegrasyon testi, AXI4-Li
 
 Uygulama, AXIL Studio Debug Bridge üzerinden IP çekirdeğine erişen bir masaüstü uygulamasıdır. Seri bağlantı ve yazmaç erişimi Debug Bridge tarafından sağlanır. Üç çalışma modu bulunur:
 
-- *Bağlı mod:* Debug Bridge üzerinden gerçek donanıma erişim.
-- *Çevrimdışı mod:* yalnız yapılandırma hesabı ve kayıtlı ölçümlerin incelenmesi.
-- *Simülatör modu:* IP çekirdeğinin yazmaç davranışını taklit eden dahili simülatörle, donanım olmadan arayüzün kullanımı. Bu rapordaki ekran görüntüleri bu modda, simülatörün ürettiği örnek verilerle alınmıştır.
+- Bağlı mod: Debug Bridge üzerinden gerçek donanıma erişim.
+- Çevrimdışı mod: yalnız yapılandırma hesabı ve kayıtlı ölçümlerin incelenmesi.
+- Simülatör modu: IP çekirdeğinin yazmaç davranışını taklit eden dahili simülatörle, donanım olmadan arayüzün kullanımı. Bu rapordaki ekran görüntüleri bu modda, simülatörün ürettiği örnek verilerle alınmıştır.
 
 Uygulama beş sekmeden oluşur: *Config* (yapılandırma ve hesap), *Kontrol* (yükleme, okuma ve verici kontrolü), *RX Okunan Veriler* (kayıtların analizi), *TX Gönderilen Veriler* (gönderim geçmişi ve verici geri okuma) ve *Test* (otomatik test senaryoları). Sekme adları uygulamadaki adlarıyla verilmiştir.
 
@@ -605,11 +633,13 @@ Kontrol sekmesi (@fig:s-kontrol), yapılandırmanın IP çekirdeğine yüklendi�
   caption: [Kontrol sekmesi: alıcı kanal kontrolü ve okuma kapsamı (solda), verici canlı kontrolü (sağda) ve işlem günlüğü.],
 ) <fig:s-kontrol>
 
-*IP çekirdeği durum kontrolü* (@fig:s-ip), alıcı veya verici kanalının hiç kayıt tutmamasına ya da hata vermemesine yol açabilecek durumları karttan okuyarak listeler ve tek tıkla düzeltir:
+=== IP çekirdeği durum kontrolü
 
-- *Kayıt birimi:* kapalı veya dondurulmuş olması.
-- *Hat durumu:* hattın sürekli geçersiz durumda kalması (hat alıcı çıkışının ters bağlanması, besleme eksikliği), çözücünün eşzamanlama beklemesi ve hatta hiç sinyal olmaması.
-- *Uyumluluk:* IP çekirdeği sürümünün ve saat frekansının uygulamayla uyumu, verici bit süresinin alıcı kabul aralığında olması ve vericinin hat zorlama modunda bırakılmış olması.
+IP çekirdeği durum kontrolü (@fig:s-ip), alıcı veya verici kanalının hiç kayıt tutmamasına ya da hata vermemesine yol açabilecek durumları karttan okuyarak listeler ve tek tıkla düzeltir:
+
+- Kayıt birimi: kapalı veya dondurulmuş olması.
+- Hat durumu: hattın sürekli geçersiz durumda kalması (hat alıcı çıkışının ters bağlanması, besleme eksikliği), çözücünün eşzamanlama beklemesi ve hatta hiç sinyal olmaması.
+- Uyumluluk: IP çekirdeği sürümünün ve saat frekansının uygulamayla uyumu, verici bit süresinin alıcı kabul aralığında olması ve vericinin hat zorlama modunda bırakılmış olması.
 
 #figure(
   shot("s19_ip_durumu", w: 82%),
@@ -623,14 +653,20 @@ Kontrol sekmesi (@fig:s-kontrol), yapılandırmanın IP çekirdeğine yüklendi�
 
 == Kayıtların analizi
 
-Uygulama, IP çekirdeğinden okunan kayıtları RX Okunan Veriler sekmesinde beş görünümde sunar. *Veri paketi listesinde* (@fig:s-word) her paketin alanlarını (Label, SDI, Data, SSM ve Parity biti), zaman damgasını, bir önceki paket ile arasındaki süreyi ve paketler arası boşluğu gösterir. Her hücre güncel yapılandırmadan alınan sınırlarla karşılaştırılarak geçti (yeşil) veya kaldı (kırmızı) olarak işaretlenir; hücrenin üzerine gelindiğinde kararın gerekçesi gösterilir.
+Uygulama, IP çekirdeğinden okunan kayıtları RX Okunan Veriler sekmesinde beş görünümde sunar.
+
+=== Veri paketi listesi
+
+Veri paketi listesinde (@fig:s-word) uygulama her paketin alanlarını (Label, SDI, Data, SSM ve Parity biti), zaman damgasını, bir önceki paket ile arasındaki süreyi ve paketler arası boşluğu gösterir. Her hücre güncel yapılandırmadan alınan sınırlarla karşılaştırılarak geçti (yeşil) veya kaldı (kırmızı) olarak işaretlenir; hücrenin üzerine gelindiğinde kararın gerekçesi gösterilir.
 
 #figure(
   shot("s20_rx_word_listesi"),
   caption: [Veri paketi listesi: alınan paketlerin alanları, zamanlaması ve geçti/kaldı değerlendirmesi.],
 ) <fig:s-word>
 
-*Dalga formu görünümü* (@fig:s-dalga) seçilen veri paketini bit diyagnostik kayıtlarındaki ölçülen sürelerle, alan sınırları ve her bitin HIGH/LOW ve NULL süresiyle birlikte çizer. *Bit diyagnostik görünümü* (@fig:s-bit) her bitin HIGH/LOW, NULL ve bit süresini ve her kısımdaki anlık bozulma süresini listeler.
+=== Dalga formu ve bit diyagnostik görünümleri
+
+Dalga formu görünümü (@fig:s-dalga) seçilen veri paketini bit diyagnostik kayıtlarındaki ölçülen sürelerle, alan sınırları ve her bitin HIGH/LOW ve NULL süresiyle birlikte çizer. Bit diyagnostik görünümü (@fig:s-bit) her bitin HIGH/LOW, NULL ve bit süresini ve her kısımdaki anlık bozulma süresini listeler.
 
 #figure(
   shot("s21_rx_word_dalga"),
@@ -642,7 +678,9 @@ Uygulama, IP çekirdeğinden okunan kayıtları RX Okunan Veriler sekmesinde be�
   caption: [Bit diyagnostik görünümü: her bitin ölçülen HIGH/LOW, NULL ve bit süreleri ile anlık bozulma süreleri.],
 ) <fig:s-bit>
 
-*Hata listesi* (@fig:s-hata) her hatanın zaman damgasını, türünü, oluştuğu biti ve verisini; *istatistik görünümü* ise hata oranını, toplam veri paketi ve hata sayılarını, bellek doluluğunu ve okumanın tutarlılık kontrollerini gösterir. Başarısız kontrollerde uygulama olası arıza nedenini de raporlar; örneğin kayıt biriminin kapalı olması, A/B hattının ters bağlanması veya hatta sinyal bulunmaması.
+=== Hata listesi ve istatistik görünümü
+
+Hata listesi (@fig:s-hata) her hatanın zaman damgasını, türünü, oluştuğu biti ve verisini; istatistik görünümü ise hata oranını, toplam veri paketi ve hata sayılarını, bellek doluluğunu ve okumanın tutarlılık kontrollerini gösterir. Başarısız kontrollerde uygulama olası arıza nedenini de raporlar; örneğin kayıt biriminin kapalı olması, A/B hattının ters bağlanması veya hatta sinyal bulunmaması.
 
 #figure(
   grid(columns: (1fr, 1fr), column-gutter: 6pt, shot("s23_rx_error_listesi"), shot("s24_rx_istatistik")),
@@ -736,7 +774,7 @@ Zaman başlangıcı yükselen rampanın başı ($t_(R 0) = 0$) alınsın. Giriş
 
 $ t_"on" = V_1 / A dot T_r = V_1 / A dot t_r / k $ <eq:ton>
 
-*Yükselen kenar.* $X$, $c_r T_r$ anında başlar; hat alıcı HIGH/LOW kısmını bu noktadan $(V_1\/A - c_r) T_r$ sonra başlatır ve süre bu kadar kısalır. *Düşen kenar.* $X$, düşen geçişin $c_f$ seviyesinde biter; düşen rampa bu noktadan $(1 - c_f) T_f$ önce başlar. Giriş $V_N$'nin altına rampa başından $(1 - V_N\/A) T_f$ sonra iner; bu an $X$'in bitişinden $(c_f - V_N\/A) T_f$ sonradır ve süre bu kadar uzar:
+Yükselen kenarda $X$, $c_r T_r$ anında başlar; hat alıcı HIGH/LOW kısmını bu noktadan $(V_1\/A - c_r) T_r$ sonra başlatır ve süre bu kadar kısalır. Düşen kenarda ise $X$, düşen geçişin $c_f$ seviyesinde biter; düşen rampa bu noktadan $(1 - c_f) T_f$ önce başlar. Giriş $V_N$'nin altına rampa başından $(1 - V_N\/A) T_f$ sonra iner; bu an $X$'in bitişinden $(c_f - V_N\/A) T_f$ sonradır ve süre bu kadar uzar:
 
 $ x = V_1 / A - c_r, quad E_r = -x dot t_r / k ; quad quad y = c_f - V_N / A, quad E_f = y dot t_f / k $ <eq:esik>
 
@@ -746,7 +784,7 @@ $ E_r = - V_1 / A dot t_r / k, quad quad E_f = (1 - V_N / A) dot t_f / k $ <eq:e
 
 Yani $|E_r|$ yükselen rampa başından $V_1$ eşiğine kadar, $E_f$ ise düşen rampa başından $V_N$ eşiğine kadar geçen süredir (@fig:esik-hs).
 
-*En kötü köşeler.* $P_"min"$ için $x$ en büyük, $y$ en küçük seçilir; $P_"max"$ için tersi. Eğim için her iki uç denenir ve süreyi en çok kısaltan veya uzatan sonuç alınır; böylece $x$ veya $y$'nin işareti ne olursa olsun doğru uç seçilmiş olur (@tab:kose). HI-8591'in parametreleri @tab:hi8591'de, HS için sayısal çözüm @tab:esik-hs'de verilmiştir.
+En kötü köşeler şöyle seçilir: $P_"min"$ için $x$ en büyük, $y$ en küçük seçilir; $P_"max"$ için tersi. Eğim için her iki uç denenir ve süreyi en çok kısaltan veya uzatan sonuç alınır; böylece $x$ veya $y$'nin işareti ne olursa olsun doğru uç seçilmiş olur (@tab:kose). HI-8591'in parametreleri @tab:hi8591'de, HS için sayısal çözüm @tab:esik-hs'de verilmiştir.
 
 #figure(
   table(
@@ -1129,9 +1167,9 @@ Geri döngü testinde kartın verici çıkışı, test edilecek alıcı girişle
 
 Geri döngü testinde verici ve alıcı aynı kart üzerinde ve aynı saatle çalışır; bu nedenle vericinin ve alıcının aynı yönde hatalı olduğu bir durum geri döngüde fark edilmeyebilir. Uygulama bu yüzden Ballard BusBox / OmniBusBox gibi bağımsız bir ARINC-429 referans cihazıyla doğrulama modunu da destekler (@fig:s-ballard). Bu modda verici yolu (kart → referans cihaz) ve alıcı yolu (referans cihaz → kart) ayrı ayrı test edilir; böylece hatanın verici tarafında mı, alıcı tarafında mı olduğu ayrıştırılır.
 
-- *Kart vericisi → referans alıcısı:* tek paket ve bit/Label sırası, veri bütünlüğü deseni, zamanlayıcı periyodunun referans cihazın zaman damgasıyla bağımsız olarak doğrulanması, en kısa boşlukla art arda gönderim, Parity hatası üretimi ve HS ↔ LS geçişi.
-- *Referans vericisi → kart alıcısı:* tek paket ve bit/Label sırası, veri bütünlüğü deseni, hat alıcı zincirinin referans sinyale göre HIGH/LOW süresi sapmasının ölçülmesi, art arda alım, Parity hatası enjeksiyonu, hız uyuşmazlığı ve HS ↔ LS geçişi.
-- *Çift yönlü yük testi:* her iki yönün eşzamanlı olarak doğrulanması.
+- Kart vericisi → referans alıcısı: tek paket ve bit/Label sırası, veri bütünlüğü deseni, zamanlayıcı periyodunun referans cihazın zaman damgasıyla bağımsız olarak doğrulanması, en kısa boşlukla art arda gönderim, Parity hatası üretimi ve HS ↔ LS geçişi.
+- Referans vericisi → kart alıcısı: tek paket ve bit/Label sırası, veri bütünlüğü deseni, hat alıcı zincirinin referans sinyale göre HIGH/LOW süresi sapmasının ölçülmesi, art arda alım, Parity hatası enjeksiyonu, hız uyuşmazlığı ve HS ↔ LS geçişi.
+- Çift yönlü yük testi: her iki yönün eşzamanlı olarak doğrulanması.
 
 #figure(
   shot("s28_test_ballard"),
@@ -1151,11 +1189,11 @@ Otonom modda seçilen testler, IP çekirdeğinin yanında bulunan bir komut sır
 
 Platformun hatayı yalnızca tespit etmekle kalmayıp kaynağını da belirleyebilmesi, birkaç bilginin birlikte kullanılmasına dayanır:
 
-- *Hata bayrağı ve bit numarası:* Hatanın türü ve veri paketinin hangi bitinde oluştuğu (@tab:hata, @tab:kayit).
-- *Zaman damgası:* Hatanın ne zaman oluştuğu ve önceki olaylarla ilişkisi; 50 MHz'de 20 ns çözünürlük.
-- *Bit diyagnostik:* Hatalı bitin ve komşu bitlerin HIGH/LOW, NULL ve anlık bozulma süreleri.
-- *Kanal ve yol ayrımı:* Hangi alıcı kanalında oluştuğu; referans cihazla verici ve alıcı yollarının ayrı ayrı sınanması; verici geri okuma kanalının sonucu.
-- *IP çekirdeği durumu:* Hattın sürekli geçersiz durumda kalması, sinyal olmaması ve kayıt biriminin durumu (@fig:s-ip).
+- Hata bayrağı ve bit numarası: Hatanın türü ve veri paketinin hangi bitinde oluştuğu (@tab:hata, @tab:kayit).
+- Zaman damgası: Hatanın ne zaman oluştuğu ve önceki olaylarla ilişkisi; 50 MHz'de 20 ns çözünürlük.
+- Bit diyagnostik: Hatalı bitin ve komşu bitlerin HIGH/LOW, NULL ve anlık bozulma süreleri.
+- Kanal ve yol ayrımı: Hangi alıcı kanalında oluştuğu; referans cihazla verici ve alıcı yollarının ayrı ayrı sınanması; verici geri okuma kanalının sonucu.
+- IP çekirdeği durumu: Hattın sürekli geçersiz durumda kalması, sinyal olmaması ve kayıt biriminin durumu (@fig:s-ip).
 
 @tab:hatayeri, tipik belirtiler için bu bilgilerden çıkarılan olası hata kaynaklarını özetler. Çıkarımlar olasılık belirtir; uygulama başarısız kontrollerde benzer olası nedenleri raporlar.
 
@@ -1218,24 +1256,36 @@ Vericinin ürettiği nominal değerler (HS: HIGH/LOW 250, bit 500 clk) alıcı s
 
 Platformun ve raporun doğruluğu dört yoldan sağlanmıştır:
 
-+ *Hesap ile tutarlılık.* Şekiller, sayısal tablolar ve @tab:register, uygulamanın hesap yönteminden; ekran görüntüleri uygulamanın kendisinden otomatik olarak üretilir.
-+ *Elle yeniden hesaplama.* @tab:esik-hs, @tab:gecikme, @tab:pulse, @tab:clk ve @tab:tx'teki ara adımlar elle hesaplanmış ve uygulamanın sonuçlarıyla karşılaştırılmıştır.
-+ *Donanım ile tutarlılık.* 50 MHz ön ayarları yeniden hesaplanmış ve VHDL sabitleriyle birebir aynı bulunmuştur.
-+ *Test paketleri.* IP çekirdeği 20 VHDL testi, AXI4-Lite arayüz testi, sentezlenmiş devre üzerinde geri döngü testi ve 13 biçimsel ispatla; uygulama 53 otomatik testle doğrulanmıştır. Uygulamanın geri döngü test kümesi, geliştirme sırasında IP çekirdeğinin RTL modeline karşı da çalıştırılmıştır.
++ Hesap ile tutarlılık. Şekiller, sayısal tablolar ve @tab:register, uygulamanın hesap yönteminden; ekran görüntüleri uygulamanın kendisinden otomatik olarak üretilir.
++ Elle yeniden hesaplama. @tab:esik-hs, @tab:gecikme, @tab:pulse, @tab:clk ve @tab:tx'teki ara adımlar elle hesaplanmış ve uygulamanın sonuçlarıyla karşılaştırılmıştır.
++ Donanım ile tutarlılık. 50 MHz ön ayarları yeniden hesaplanmış ve VHDL sabitleriyle birebir aynı bulunmuştur.
++ Test paketleri. IP çekirdeği 20 VHDL testi, AXI4-Lite arayüz testi, sentezlenmiş devre üzerinde geri döngü testi ve 13 biçimsel ispatla; uygulama 53 otomatik testle doğrulanmıştır. Uygulamanın geri döngü test kümesi, geliştirme sırasında IP çekirdeğinin RTL modeline karşı da çalıştırılmıştır.
 
 == Sınırlar <sec:sinirlar>
 
-*Baskın etki.* HS'te $|E_r| + |E_f|$ 3 µs'yi aşarken hat alıcı gecikmesi yaklaşık 1 µs'dir. $P_"min"$'in küçük çıkmasının (1.72 µs) nedeni, en zayıf geçerli genliğin (6.5 V), en yüksek eşiğin (6.5 V) ve en yavaş eğimin (2 µs) aynı anda seçilmesidir; bu birleşim fiziksel olarak mümkün olduğundan sınırlar bu köşeyi kapsamak zorundadır.
+=== Baskın etki
 
-*Kablo ve kenar biçimi.* Kablo etkisi ayrıca modellenmez (V3) ve kenarlar doğrusal kabul edilir (V1).
+HS'te $|E_r| + |E_f|$ 3 µs'yi aşarken hat alıcı gecikmesi yaklaşık 1 µs'dir. $P_"min"$'in küçük çıkmasının (1.72 µs) nedeni, en zayıf geçerli genliğin (6.5 V), en yüksek eşiğin (6.5 V) ve en yavaş eğimin (2 µs) aynı anda seçilmesidir; bu birleşim fiziksel olarak mümkün olduğundan sınırlar bu köşeyi kapsamak zorundadır.
 
-*Verici köşe eşleşmesi.* $X_"line"$ hesabında $T_r$ ve $T_f$'nin aynı köşeden geldiği varsayılır. Yükselen ve düşen eğimlerin bağımsız uçlarda olabileceği bir hat sürücü için $X_"line"$ aralığı $±0.1 |T_(r,"MAX") - T_(f,"MIN")|$ kadar genişler; HI-8597 HS profilinde bu durumda en kısa $X_"line"$ 4.72 µs olur ve 4.75 µs alt sınırının altına düşer.
+=== Kablo ve kenar biçimi
 
-*Referans cihaz ölçüm çözünürlüğü.* Referans cihazın zaman damgası 1 µs çözünürlüktedir; bu nedenle referans cihazla yapılan periyot doğrulaması, saat frekansı ayarındaki hatalar gibi büyük sapmaları yakalar, ancak ppm mertebesindeki saat kaymasını ölçemez.
+Kablo etkisi ayrıca modellenmez (V3) ve kenarlar doğrusal kabul edilir (V1).
 
-*Hata yeri tespiti.* @tab:hatayeri'deki çıkarımlar olasılık belirtir; kesin sonuç için şüpheli bileşenin ölçüm cihazıyla ayrıca incelenmesi gerekebilir.
+=== Verici köşe eşleşmesi
 
-*Doğrulanmamış profiller.* HI-8585, HI-8592 ve HS-3182 hat sürücü profilleri bu çalışmada datasheet'lerle doğrulanmamıştır.
+$X_"line"$ hesabında $T_r$ ve $T_f$'nin aynı köşeden geldiği varsayılır. Yükselen ve düşen eğimlerin bağımsız uçlarda olabileceği bir hat sürücü için $X_"line"$ aralığı $±0.1 |T_(r,"MAX") - T_(f,"MIN")|$ kadar genişler; HI-8597 HS profilinde bu durumda en kısa $X_"line"$ 4.72 µs olur ve 4.75 µs alt sınırının altına düşer.
+
+=== Referans cihaz ölçüm çözünürlüğü
+
+Referans cihazın zaman damgası 1 µs çözünürlüktedir; bu nedenle referans cihazla yapılan periyot doğrulaması, saat frekansı ayarındaki hatalar gibi büyük sapmaları yakalar, ancak ppm mertebesindeki saat kaymasını ölçemez.
+
+=== Hata yeri tespitinin kesinliği
+
+@tab:hatayeri'deki çıkarımlar olasılık belirtir; kesin sonuç için şüpheli bileşenin ölçüm cihazıyla ayrıca incelenmesi gerekebilir.
+
+=== Doğrulanmamış profiller
+
+HI-8585, HI-8592 ve HS-3182 hat sürücü profilleri bu çalışmada datasheet'lerle doğrulanmamıştır.
 
 // ================================================================== 8 DEĞERLENDİRME
 = Genel değerlendirme <sec:degerlendirme>
