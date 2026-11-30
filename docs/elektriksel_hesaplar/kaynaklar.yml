@@ -1,0 +1,43 @@
+arinc429:
+  type: report
+  title: "ARINC Specification 429 Part 1: Mark 33 Digital Information Transfer System (DITS)"
+  organization: Aeronautical Radio, Inc.
+  publisher: Aeronautical Radio, Inc.
+  location: Annapolis, MD
+
+aim-api:
+  type: report
+  title: "Arinc 429 C/C++ based API – Programmer's Guide, V9.8.0"
+  author: AIM GmbH
+  date: 2022-06
+  serial-number: "60-12900-37-9.8.0"
+  location: Freiburg
+
+aim-tutorial:
+  type: report
+  title: "ARINC429 Specification Tutorial (OVIEW429), Ver. 2.1"
+  author: AIM GmbH
+  date: 2010-11
+  location: Freiburg
+
+hi8591:
+  type: report
+  title: "HI-8591 ARINC 429 Line Receiver, Data Sheet DS8591 Rev. H"
+  author: Holt Integrated Circuits
+  date: 2013-03
+  location: Mission Viejo, CA
+
+hi8597:
+  type: report
+  title: "HI-8597 3.3V Single-Rail ARINC 429 Differential Line Driver, Data Sheet DS8597 Rev. F"
+  author: Holt Integrated Circuits
+  date: 2013-07
+  location: Mission Viejo, CA
+  note: "Değerler Rev. K (02/2017) ile karşılaştırılmıştır."
+
+jesd8c:
+  type: report
+  title: "JESD8C.01: Interface Standard for Nominal 3 V/3.3 V Supply Digital Integrated Circuits"
+  author: JEDEC Solid State Technology Association
+  date: 2007-09
+  location: Arlington, VA

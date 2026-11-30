@@ -1,0 +1,1208 @@
+{
+ "HS": {
+  "profile": "High Speed (100k)",
+  "rx_rows": [
+   [
+    "Bit Rate (kbps)",
+    [
+     100,
+     100,
+     100
+    ]
+   ],
+   [
+    "1 Bit Time (µs)",
+    [
+     9.75,
+     10.0,
+     10.25
+    ]
+   ],
+   [
+    "½ Bit Time (µs)",
+    [
+     4.75,
+     5.0,
+     5.25
+    ]
+   ],
+   [
+    "Rise Time (µs)",
+    [
+     1.0,
+     1.5,
+     2.0
+    ]
+   ],
+   [
+    "Fall Time (µs)",
+    [
+     1.0,
+     1.5,
+     2.0
+    ]
+   ],
+   [
+    "Receiver giriş genliği A (V)",
+    [
+     6.5,
+     null,
+     13
+    ]
+   ],
+   [
+    "Rising Edge eşik etkisi (µs)",
+    [
+     -2.5,
+     -1.125,
+     -0.528846
+    ]
+   ],
+   [
+    "Falling Edge eşik etkisi (µs)",
+    [
+     0.480769,
+     1.25625,
+     2.019231
+    ]
+   ],
+   [
+    "FPGA giriş eşiği v = Vt / VCC (alt / NOM / üst)",
+    [
+     0.220386,
+     0.424242,
+     0.673401
+    ]
+   ],
+   [
+    "Rising Edge gecikmesi: Receiver giriş eşiği → FPGA (µs)",
+    [
+     1.010838,
+     0.59858,
+     0.0
+    ]
+   ],
+   [
+    "Falling Edge gecikmesi: Receiver giriş eşiği → FPGA (µs)",
+    [
+     0.0,
+     0.60142,
+     1.017476
+    ]
+   ],
+   [
+    "FPGA'da görülen Pulse süresi (µs)",
+    [
+     1.719932,
+     5.134091,
+     7.757861
+    ]
+   ],
+   [
+    "Receiver çıkışı Bit Time (µs)",
+    [
+     9.75,
+     10.0,
+     10.25
+    ]
+   ],
+   [
+    "Receiver çıkışı Null süresi (µs)",
+    [
+     1.992139,
+     4.865909,
+     8.530068
+    ]
+   ]
+  ],
+  "rx_dur": [
+   [
+    "Min Pulse",
+    1.633935,
+    81
+   ],
+   [
+    "Max Pulse",
+    8.145754,
+    408
+   ],
+   [
+    "Min Bit",
+    9.2625,
+    463
+   ],
+   [
+    "Max Bit",
+    10.7625,
+    539
+   ],
+   [
+    "Min Null",
+    1.892533,
+    94
+   ],
+   [
+    "Max Null",
+    8.956572,
+    448
+   ],
+   [
+    "Word Gap referans süresi (4 × Min Bit)",
+    37.04,
+    1852
+   ],
+   [
+    "Glitch Filter Size",
+    0.4,
+    20
+   ],
+   [
+    "Pulse Glitch referans süresi",
+    1.62,
+    81
+   ],
+   [
+    "Null Glitch referans süresi",
+    1.88,
+    94
+   ]
+  ],
+  "rx_vars": {
+   "glitch_filter_size": 20,
+   "min_pulse": 81,
+   "max_pulse": 408,
+   "min_bit": 463,
+   "max_bit": 539,
+   "min_null": 94,
+   "max_null": 448,
+   "word_gap_base": 1852,
+   "pulse_glitch_base": 81,
+   "null_glitch_base": 94,
+   "max_gap_glitch_error": 185,
+   "max_null_glitch_error": 9,
+   "max_pulse_glitch_error": 8,
+   "clk_mhz": 50.0,
+   "nom_pulse": 257,
+   "nom_bit": 500,
+   "nom_null": 243
+  },
+  "rx_checks": [
+   [
+    "One/Zero eşiği MAX ≤ Receiver giriş genliği MIN",
+    true
+   ],
+   [
+    "Null eşiği MAX < One/Zero eşiği MIN",
+    true
+   ],
+   [
+    "Pulse tepesinde düz bölge var",
+    true
+   ],
+   [
+    "Min Pulse > 0",
+    true
+   ],
+   [
+    "Glitch Filter Size < Min Pulse",
+    true
+   ],
+   [
+    "Glitch Filter Size < Min Null",
+    true
+   ],
+   [
+    "Max Pulse < Min Bit",
+    true
+   ],
+   [
+    "Receiver VOH MIN ≥ FPGA VIH MIN",
+    true
+   ],
+   [
+    "Receiver VOL MAX ≤ FPGA VIL MAX",
+    true
+   ],
+   [
+    "FPGA VIL MAX < VIH MIN",
+    true
+   ],
+   [
+    "Bit Rate MIN ≤ NOM ≤ MAX",
+    true
+   ],
+   [
+    "Rise Time ve Fall Time MIN > 0",
+    true
+   ],
+   [
+    "k oranı 1'den büyük değil",
+    true
+   ],
+   [
+    "Receiver genliği MIN ≤ MAX",
+    true
+   ],
+   [
+    "Receiver parametrelerinde MIN ≤ NOM ≤ MAX",
+    true
+   ]
+  ],
+  "tx_rows": [
+   [
+    "ARINC 1 Bit Time limiti (µs)",
+    [
+     9.75,
+     10.0,
+     10.25
+    ]
+   ],
+   [
+    "ARINC ½ Bit Time limiti (µs)",
+    [
+     4.75,
+     5.0,
+     5.25
+    ]
+   ],
+   [
+    "FPGA 1 Bit Time (µs)",
+    [
+     9.9995,
+     10.0,
+     10.0005
+    ]
+   ],
+   [
+    "FPGA Pulse süresi (µs)",
+    [
+     4.99975,
+     5.0,
+     5.00025
+    ]
+   ],
+   [
+    "FPGA Null süresi (µs)",
+    [
+     4.99975,
+     5.0,
+     5.00025
+    ]
+   ],
+   [
+    "FPGA → Driver eşik kayması (µs)",
+    [
+     -0.0015,
+     0.0,
+     0.0015
+    ]
+   ],
+   [
+    "Line Driver gecikme asimetrisi tPHL − tPLH (µs)",
+    [
+     -0.15,
+     0.0,
+     0.15
+    ]
+   ],
+   [
+    "Line Driver Rise Time (%10–%90, µs)",
+    [
+     1.0,
+     1.5,
+     2.0
+    ]
+   ],
+   [
+    "Line Driver Fall Time (%10–%90, µs)",
+    [
+     1.0,
+     1.5,
+     2.0
+    ]
+   ],
+   [
+    "Hatta oluşan Pulse süresi (µs)",
+    [
+     4.84825,
+     5.0,
+     5.15175
+    ]
+   ],
+   [
+    "Hatta oluşan ½ Bit Time X (ARINC 429 Standart, µs)",
+    [
+     4.84825,
+     5.0,
+     5.15175
+    ]
+   ],
+   [
+    "Hatta oluşan Null süresi (µs)",
+    [
+     4.84775,
+     5.0,
+     5.15225
+    ]
+   ],
+   [
+    "Hatta oluşan 1 Bit Time (µs)",
+    [
+     9.9995,
+     10.0,
+     10.0005
+    ]
+   ],
+   [
+    "Pulse tepesinde düz bölge (µs)",
+    [
+     2.34825,
+     3.125,
+     3.90175
+    ]
+   ],
+   [
+    "Null fazında düz bölge (µs)",
+    [
+     2.34775,
+     3.125,
+     3.90225
+    ]
+   ],
+   [
+    "Word Gap süresi (µs)",
+    [
+     39.998,
+     40.0,
+     40.002
+    ]
+   ],
+   [
+    "Line Driver diferansiyel genliği Vdiff (V)",
+    [
+     9.0,
+     10.0,
+     11.0
+    ]
+   ],
+   [
+    "Gerçek Bit Rate (kbps)",
+    [
+     99.995,
+     100.0,
+     100.005
+    ]
+   ]
+  ],
+  "tx_clk": {
+   "pulse": 250,
+   "bit": 500,
+   "null": 250,
+   "gap": 2000
+  }
+ },
+ "LS": {
+  "profile": "Low Speed (12.5k)",
+  "rx_rows": [
+   [
+    "Bit Rate (kbps)",
+    [
+     12.5,
+     12.5,
+     12.5
+    ]
+   ],
+   [
+    "1 Bit Time (µs)",
+    [
+     78.0,
+     80.0,
+     82.0
+    ]
+   ],
+   [
+    "½ Bit Time (µs)",
+    [
+     38.0,
+     40.0,
+     42.0
+    ]
+   ],
+   [
+    "Rise Time (µs)",
+    [
+     5,
+     10,
+     15
+    ]
+   ],
+   [
+    "Fall Time (µs)",
+    [
+     5,
+     10,
+     15
+    ]
+   ],
+   [
+    "Receiver giriş genliği A (V)",
+    [
+     6.5,
+     null,
+     13
+    ]
+   ],
+   [
+    "Rising Edge eşik etkisi (µs)",
+    [
+     -18.75,
+     -7.5,
+     -2.644231
+    ]
+   ],
+   [
+    "Falling Edge eşik etkisi (µs)",
+    [
+     2.403846,
+     8.375,
+     15.144231
+    ]
+   ],
+   [
+    "FPGA giriş eşiği v = Vt / VCC (alt / NOM / üst)",
+    [
+     0.220386,
+     0.424242,
+     0.673401
+    ]
+   ],
+   [
+    "Rising Edge gecikmesi: Receiver giriş eşiği → FPGA (µs)",
+    [
+     1.010838,
+     0.59858,
+     0.0
+    ]
+   ],
+   [
+    "Falling Edge gecikmesi: Receiver giriş eşiği → FPGA (µs)",
+    [
+     0.0,
+     0.60142,
+     1.017476
+    ]
+   ],
+   [
+    "FPGA'da görülen Pulse süresi (µs)",
+    [
+     20.643009,
+     40.877841,
+     55.517476
+    ]
+   ],
+   [
+    "Receiver çıkışı Bit Time (µs)",
+    [
+     78.0,
+     80.0,
+     82.0
+    ]
+   ],
+   [
+    "Receiver çıkışı Null süresi (µs)",
+    [
+     22.482524,
+     39.122159,
+     61.356991
+    ]
+   ]
+  ],
+  "rx_dur": [
+   [
+    "Min Pulse",
+    19.610858,
+    980
+   ],
+   [
+    "Max Pulse",
+    58.29335,
+    2915
+   ],
+   [
+    "Min Bit",
+    74.1,
+    3704
+   ],
+   [
+    "Max Bit",
+    86.1,
+    4306
+   ],
+   [
+    "Min Null",
+    21.358398,
+    1067
+   ],
+   [
+    "Max Null",
+    64.424841,
+    3222
+   ],
+   [
+    "Word Gap referans süresi (4 × Min Bit)",
+    296.32,
+    14816
+   ],
+   [
+    "Glitch Filter Size",
+    4.9,
+    245
+   ],
+   [
+    "Pulse Glitch referans süresi",
+    19.6,
+    980
+   ],
+   [
+    "Null Glitch referans süresi",
+    21.34,
+    1067
+   ]
+  ],
+  "rx_vars": {
+   "glitch_filter_size": 245,
+   "min_pulse": 980,
+   "max_pulse": 2915,
+   "min_bit": 3704,
+   "max_bit": 4306,
+   "min_null": 1067,
+   "max_null": 3222,
+   "word_gap_base": 14816,
+   "pulse_glitch_base": 980,
+   "null_glitch_base": 1067,
+   "max_gap_glitch_error": 1481,
+   "max_null_glitch_error": 106,
+   "max_pulse_glitch_error": 98,
+   "clk_mhz": 50.0,
+   "nom_pulse": 2044,
+   "nom_bit": 4000,
+   "nom_null": 1956
+  },
+  "rx_checks": [
+   [
+    "One/Zero eşiği MAX ≤ Receiver giriş genliği MIN",
+    true
+   ],
+   [
+    "Null eşiği MAX < One/Zero eşiği MIN",
+    true
+   ],
+   [
+    "Pulse tepesinde düz bölge var",
+    true
+   ],
+   [
+    "Min Pulse > 0",
+    true
+   ],
+   [
+    "Glitch Filter Size < Min Pulse",
+    true
+   ],
+   [
+    "Glitch Filter Size < Min Null",
+    true
+   ],
+   [
+    "Max Pulse < Min Bit",
+    true
+   ],
+   [
+    "Receiver VOH MIN ≥ FPGA VIH MIN",
+    true
+   ],
+   [
+    "Receiver VOL MAX ≤ FPGA VIL MAX",
+    true
+   ],
+   [
+    "FPGA VIL MAX < VIH MIN",
+    true
+   ],
+   [
+    "Bit Rate MIN ≤ NOM ≤ MAX",
+    true
+   ],
+   [
+    "Rise Time ve Fall Time MIN > 0",
+    true
+   ],
+   [
+    "k oranı 1'den büyük değil",
+    true
+   ],
+   [
+    "Receiver genliği MIN ≤ MAX",
+    true
+   ],
+   [
+    "Receiver parametrelerinde MIN ≤ NOM ≤ MAX",
+    true
+   ]
+  ],
+  "tx_rows": [
+   [
+    "ARINC 1 Bit Time limiti (µs)",
+    [
+     78.0,
+     80.0,
+     82.0
+    ]
+   ],
+   [
+    "ARINC ½ Bit Time limiti (µs)",
+    [
+     38.0,
+     40.0,
+     42.0
+    ]
+   ],
+   [
+    "FPGA 1 Bit Time (µs)",
+    [
+     79.996,
+     80.0,
+     80.004
+    ]
+   ],
+   [
+    "FPGA Pulse süresi (µs)",
+    [
+     39.998,
+     40.0,
+     40.002
+    ]
+   ],
+   [
+    "FPGA Null süresi (µs)",
+    [
+     39.998,
+     40.0,
+     40.002
+    ]
+   ],
+   [
+    "FPGA → Driver eşik kayması (µs)",
+    [
+     -0.0015,
+     0.0,
+     0.0015
+    ]
+   ],
+   [
+    "Line Driver gecikme asimetrisi tPHL − tPLH (µs)",
+    [
+     -0.15,
+     0.0,
+     0.15
+    ]
+   ],
+   [
+    "Line Driver Rise Time (%10–%90, µs)",
+    [
+     5.0,
+     10.0,
+     15.0
+    ]
+   ],
+   [
+    "Line Driver Fall Time (%10–%90, µs)",
+    [
+     5.0,
+     10.0,
+     15.0
+    ]
+   ],
+   [
+    "Hatta oluşan Pulse süresi (µs)",
+    [
+     39.8465,
+     40.0,
+     40.1535
+    ]
+   ],
+   [
+    "Hatta oluşan ½ Bit Time X (ARINC 429 Standart, µs)",
+    [
+     39.8465,
+     40.0,
+     40.1535
+    ]
+   ],
+   [
+    "Hatta oluşan Null süresi (µs)",
+    [
+     39.8425,
+     40.0,
+     40.1575
+    ]
+   ],
+   [
+    "Hatta oluşan 1 Bit Time (µs)",
+    [
+     79.996,
+     80.0,
+     80.004
+    ]
+   ],
+   [
+    "Pulse tepesinde düz bölge (µs)",
+    [
+     21.0965,
+     27.5,
+     33.9035
+    ]
+   ],
+   [
+    "Null fazında düz bölge (µs)",
+    [
+     21.0925,
+     27.5,
+     33.9075
+    ]
+   ],
+   [
+    "Word Gap süresi (µs)",
+    [
+     319.984001,
+     320.0,
+     320.016001
+    ]
+   ],
+   [
+    "Line Driver diferansiyel genliği Vdiff (V)",
+    [
+     9.0,
+     10.0,
+     11.0
+    ]
+   ],
+   [
+    "Gerçek Bit Rate (kbps)",
+    [
+     12.499375,
+     12.5,
+     12.500625
+    ]
+   ]
+  ],
+  "tx_clk": {
+   "pulse": 2000,
+   "bit": 4000,
+   "null": 2000,
+   "gap": 16000
+  }
+ },
+ "LSW": {
+  "profile": "Low Speed (12-14.5k)",
+  "rx_rows": [
+   [
+    "Bit Rate (kbps)",
+    [
+     12,
+     12.5,
+     14.5
+    ]
+   ],
+   [
+    "1 Bit Time (µs)",
+    [
+     67.241379,
+     80.0,
+     85.416667
+    ]
+   ],
+   [
+    "½ Bit Time (µs)",
+    [
+     32.758621,
+     40.0,
+     43.75
+    ]
+   ],
+   [
+    "Rise Time (µs)",
+    [
+     5,
+     10,
+     15
+    ]
+   ],
+   [
+    "Fall Time (µs)",
+    [
+     5,
+     10,
+     15
+    ]
+   ],
+   [
+    "Receiver giriş genliği A (V)",
+    [
+     6.5,
+     null,
+     13
+    ]
+   ],
+   [
+    "Rising Edge eşik etkisi (µs)",
+    [
+     -18.75,
+     -7.5,
+     -2.644231
+    ]
+   ],
+   [
+    "Falling Edge eşik etkisi (µs)",
+    [
+     2.403846,
+     8.375,
+     15.144231
+    ]
+   ],
+   [
+    "FPGA giriş eşiği v = Vt / VCC (alt / NOM / üst)",
+    [
+     0.220386,
+     0.424242,
+     0.673401
+    ]
+   ],
+   [
+    "Rising Edge gecikmesi: Receiver giriş eşiği → FPGA (µs)",
+    [
+     1.010838,
+     0.59858,
+     0.0
+    ]
+   ],
+   [
+    "Falling Edge gecikmesi: Receiver giriş eşiği → FPGA (µs)",
+    [
+     0.0,
+     0.60142,
+     1.017476
+    ]
+   ],
+   [
+    "FPGA'da görülen Pulse süresi (µs)",
+    [
+     15.401629,
+     40.877841,
+     57.267476
+    ]
+   ],
+   [
+    "Receiver çıkışı Bit Time (µs)",
+    [
+     67.241379,
+     80.0,
+     85.416667
+    ]
+   ],
+   [
+    "Receiver çıkışı Null süresi (µs)",
+    [
+     9.973903,
+     39.122159,
+     70.015037
+    ]
+   ]
+  ],
+  "rx_dur": [
+   [
+    "Min Pulse",
+    14.631548,
+    731
+   ],
+   [
+    "Max Pulse",
+    60.13085,
+    3007
+   ],
+   [
+    "Min Bit",
+    63.87931,
+    3193
+   ],
+   [
+    "Max Bit",
+    89.6875,
+    4485
+   ],
+   [
+    "Min Null",
+    9.475208,
+    473
+   ],
+   [
+    "Max Null",
+    73.515789,
+    3676
+   ],
+   [
+    "Word Gap referans süresi (4 × Min Bit)",
+    255.44,
+    12772
+   ],
+   [
+    "Glitch Filter Size",
+    3.64,
+    182
+   ],
+   [
+    "Pulse Glitch referans süresi",
+    14.62,
+    731
+   ],
+   [
+    "Null Glitch referans süresi",
+    9.46,
+    473
+   ]
+  ],
+  "rx_vars": {
+   "glitch_filter_size": 182,
+   "min_pulse": 731,
+   "max_pulse": 3007,
+   "min_bit": 3193,
+   "max_bit": 4485,
+   "min_null": 473,
+   "max_null": 3676,
+   "word_gap_base": 12772,
+   "pulse_glitch_base": 731,
+   "null_glitch_base": 473,
+   "max_gap_glitch_error": 1277,
+   "max_null_glitch_error": 47,
+   "max_pulse_glitch_error": 73,
+   "clk_mhz": 50.0,
+   "nom_pulse": 2044,
+   "nom_bit": 4000,
+   "nom_null": 1956
+  },
+  "rx_checks": [
+   [
+    "One/Zero eşiği MAX ≤ Receiver giriş genliği MIN",
+    true
+   ],
+   [
+    "Null eşiği MAX < One/Zero eşiği MIN",
+    true
+   ],
+   [
+    "Pulse tepesinde düz bölge var",
+    true
+   ],
+   [
+    "Min Pulse > 0",
+    true
+   ],
+   [
+    "Glitch Filter Size < Min Pulse",
+    true
+   ],
+   [
+    "Glitch Filter Size < Min Null",
+    true
+   ],
+   [
+    "Max Pulse < Min Bit",
+    true
+   ],
+   [
+    "Receiver VOH MIN ≥ FPGA VIH MIN",
+    true
+   ],
+   [
+    "Receiver VOL MAX ≤ FPGA VIL MAX",
+    true
+   ],
+   [
+    "FPGA VIL MAX < VIH MIN",
+    true
+   ],
+   [
+    "Bit Rate MIN ≤ NOM ≤ MAX",
+    true
+   ],
+   [
+    "Rise Time ve Fall Time MIN > 0",
+    true
+   ],
+   [
+    "k oranı 1'den büyük değil",
+    true
+   ],
+   [
+    "Receiver genliği MIN ≤ MAX",
+    true
+   ],
+   [
+    "Receiver parametrelerinde MIN ≤ NOM ≤ MAX",
+    true
+   ]
+  ],
+  "tx_rows": [
+   [
+    "ARINC 1 Bit Time limiti (µs)",
+    [
+     78.0,
+     80.0,
+     82.0
+    ]
+   ],
+   [
+    "ARINC ½ Bit Time limiti (µs)",
+    [
+     38.0,
+     40.0,
+     42.0
+    ]
+   ],
+   [
+    "FPGA 1 Bit Time (µs)",
+    [
+     79.996,
+     80.0,
+     80.004
+    ]
+   ],
+   [
+    "FPGA Pulse süresi (µs)",
+    [
+     39.998,
+     40.0,
+     40.002
+    ]
+   ],
+   [
+    "FPGA Null süresi (µs)",
+    [
+     39.998,
+     40.0,
+     40.002
+    ]
+   ],
+   [
+    "FPGA → Driver eşik kayması (µs)",
+    [
+     -0.0015,
+     0.0,
+     0.0015
+    ]
+   ],
+   [
+    "Line Driver gecikme asimetrisi tPHL − tPLH (µs)",
+    [
+     -0.15,
+     0.0,
+     0.15
+    ]
+   ],
+   [
+    "Line Driver Rise Time (%10–%90, µs)",
+    [
+     5.0,
+     10.0,
+     15.0
+    ]
+   ],
+   [
+    "Line Driver Fall Time (%10–%90, µs)",
+    [
+     5.0,
+     10.0,
+     15.0
+    ]
+   ],
+   [
+    "Hatta oluşan Pulse süresi (µs)",
+    [
+     39.8465,
+     40.0,
+     40.1535
+    ]
+   ],
+   [
+    "Hatta oluşan ½ Bit Time X (ARINC 429 Standart, µs)",
+    [
+     39.8465,
+     40.0,
+     40.1535
+    ]
+   ],
+   [
+    "Hatta oluşan Null süresi (µs)",
+    [
+     39.8425,
+     40.0,
+     40.1575
+    ]
+   ],
+   [
+    "Hatta oluşan 1 Bit Time (µs)",
+    [
+     79.996,
+     80.0,
+     80.004
+    ]
+   ],
+   [
+    "Pulse tepesinde düz bölge (µs)",
+    [
+     21.0965,
+     27.5,
+     33.9035
+    ]
+   ],
+   [
+    "Null fazında düz bölge (µs)",
+    [
+     21.0925,
+     27.5,
+     33.9075
+    ]
+   ],
+   [
+    "Word Gap süresi (µs)",
+    [
+     319.984001,
+     320.0,
+     320.016001
+    ]
+   ],
+   [
+    "Line Driver diferansiyel genliği Vdiff (V)",
+    [
+     9.0,
+     10.0,
+     11.0
+    ]
+   ],
+   [
+    "Gerçek Bit Rate (kbps)",
+    [
+     12.499375,
+     12.5,
+     12.500625
+    ]
+   ]
+  ],
+  "tx_clk": {
+   "pulse": 2000,
+   "bit": 4000,
+   "null": 2000,
+   "gap": 16000
+  }
+ }
+}

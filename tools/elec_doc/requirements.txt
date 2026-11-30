@@ -1,0 +1,3 @@
+# ARINC 429 elektriksel zamanlama raporunun derlenmesi için (tools/elec_doc/build_doc.py)
+matplotlib>=3.8
+typst>=0.13

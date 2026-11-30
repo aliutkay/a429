@@ -199,4 +199,4 @@ RX kartında da logger kapalıyken veya hat sorunu varken belirgin bir uyarı ş
 
 ## Elektriksel hesap dokümanı
 
-`docs/elektriksel_hesaplar/ARINC429_Elektriksel_Hesaplar.md`: RX/TX ARINC 429 zamanlama hesaplarının kaynaklı (HI-8591, HI-8597, ARINC 429) adım adım açıklaması. Şekilleri ve sayısal tabloları `py tools/elec_doc/gen_figures.py` uygulamanın hesap motorundan yeniden üretir.
+[`docs/elektriksel_hesaplar/ARINC429_Elektriksel_Hesaplar.pdf`](docs/elektriksel_hesaplar/ARINC429_Elektriksel_Hesaplar.pdf): RX/TX ARINC 429 zamanlama pencerelerinin kaynaklı (HI-8591, HI-8597, ARINC 429) elektriksel modeli ve sayısal çözümü (teknik rapor; kaynak `ARINC429_Elektriksel_Hesaplar.typ`). Şekiller, sayısal veri ve PDF `pip install -r tools/elec_doc/requirements.txt` sonrasında `py tools/elec_doc/build_doc.py` ile uygulamanın hesap motorundan yeniden üretilir.
