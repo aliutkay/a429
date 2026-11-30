@@ -371,13 +371,14 @@ def draw_tx_single(fig, tx_res, mhz, unit, case):
     _vline(ax, toff, -2.0, A + 2.5, None, "#FF9900", ":", "#FF9900")
     _arrow(ax, 0, ton, A * 0.28, f"tPLH = {_fmt(ton, unit)}", "#FFFF00", above=True, fs=8)
     _arrow(ax, fp, toff, A * 0.28, f"tPHL = {_fmt(toff - fp, unit)}", "#FF9900", above=True, fs=8)
-    _arrow(ax, ton, toff, A * 0.56, f"Hatta Pulse (%10 → %10) = {_fmt(lp, unit)}", "#FFFFFF", above=True, fs=9)
+    _arrow(ax, ton, toff, A * 0.56, f"Hatta Pulse (%10 → %10, HI-8597) = {_fmt(lp, unit)}", "#A0A0A0", above=True, fs=8)
+    _arrow(ax, r0, f0, A * 0.80, f"½ Bit Time X (ARINC 429 Standart) = {_fmt(f0 - r0, unit)}", "#FFFFFF", above=True, fs=9)
     _arrow(ax, r0 + 0.1 * Tr, r0 + 0.9 * Tr, A + 1.2, f"tr = {_fmt(T(d['tr_10_90']), unit)}", "#C8C8C8", above=True, fs=8)
     _arrow(ax, f0 + 0.1 * Tf, f0 + 0.9 * Tf, A + 1.2, f"tf = {_fmt(T(d['tf_10_90']), unit)}", "#C8C8C8", above=True, fs=8)
     if f0 > r1:
         _arrow(ax, r1, f0, -1.2, f"Flat-top = {_fmt(f0 - r1, unit)}", col, fs=8)
     lp_min, lp_max = T(d["lim_p"][0]), T(d["lim_p"][1])
-    ok_p = d["lim_p"][0] - 1e-9 <= d["line_p"] <= d["lim_p"][1] + 1e-9
+    ok_p = d["lim_p"][0] - 1e-9 <= d["line_x"] <= d["lim_p"][1] + 1e-9
     st = "ARINC limiti içinde" if ok_p else "ARINC LİMİTİ DIŞINDA!"
     _style(ax, f"TX {case} – Line Driver çıkışı ({d['driver']}, Vdiff = {A:.1f} V) · ARINC ½ Bit: {_fmt(lp_min, unit)} … {_fmt(lp_max, unit)} ({st})", "Gerilim (V)")
     ax.set_ylim(-4.5, A + 3.5)

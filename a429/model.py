@@ -8,10 +8,12 @@ from dataclasses import dataclass, field, asdict
 from .regs import RX_CONFIG_SPECS, RegMap, channel_prefix
 from .txlive import default_tx_live
 
-# ARINC 429 Tutorial (AIM OVIEW429 v2.1, s. 12) şekli: ½ bit time, Rise Time aralığının başlangıcından
-# (yükselen geçişin %10 noktası) Fall Time aralığının başlangıcına (düşen geçişin %10 noktası = seviyenin %90'ı) ölçülür.
-HB_ARINC = "ARINC (%10 → %10)"
-LEGACY_HB_ARINC = ("ARINC (rise başı → fall başı)", "ARINC (Rise → Fall başlangıcı)")   # eski proje dosyaları
+# ARINC 429 Standart (AIM OVIEW429 v2.1, s. 12 şekli): ½ bit time ve 1 bit time, geçişlerin BAŞLANGICINDAN ölçülür:
+# ½ bit time = yükselen rampanın başı (seviyenin %0'ı) → düşen rampanın başı (seviyenin %100'ü).
+# %10–%90 tanımı yalnız Rise Time / Fall Time içindir.
+HB_ARINC = "ARINC 429 Standart"
+LEGACY_HB_ARINC = ("ARINC (rise başı → fall başı)", "ARINC (Rise → Fall başlangıcı)",
+                   "ARINC (%10 → %10)")   # eski proje dosyaları
 HB_50 = "%50 – %50"
 NOM_AMP = 10.0                          # nominal ARINC diferansiyel genliği (V)
 ROW_PULSE = "FPGA'da görülen Pulse süresi (µs)"
@@ -233,8 +235,8 @@ def compute(ci: ConfigInputs, rm: RegMap | None = None, channel: str = "RX0") ->
     amin, amax, k = p.amp_min, p.amp_max, p.k
     arinc = ci.half_ref == HB_ARINC
     # c_r: X başlangıcının yükselen rampadaki yeri, c_f: X bitişinin düşen geçişteki seviyesi (A'ya oran).
-    # ARINC: %10 noktaları (c_r = 0.1, c_f = 0.9) · %50 – %50: c_r = c_f = 0.5
-    cr, cf = (0.1, 0.9) if arinc else (0.5, 0.5)
+    # ARINC 429 Standart: geçiş başları (c_r = 0, c_f = 1) · %50 – %50: c_r = c_f = 0.5
+    cr, cf = (0.0, 1.0) if arinc else (0.5, 0.5)
     x1 = ic.v_one[2] / amin - cr; x2 = ic.v_one[0] / amax - cr
     y1 = cf - ic.v_null[2] / amin; y2 = cf - ic.v_null[0] / amax
     xn = ic.v_one[1] / NOM_AMP - cr; yn = cf - ic.v_null[1] / NOM_AMP

@@ -83,7 +83,7 @@ class ArincProfilesDialog(QDialog):
 
         note = look.label(
             "RX ve TX aynı profil listesini kullanır; RX ve TX sütunlarından her biri ayrı profile ayarlanabilir. "
-            "Kaynak: ARINC 429 Tutorial (OVIEW429, s. 11-12). k, Rise/Fall ölçümünün %10–%90 aralığıdır. "
+            "Kaynak: ARINC 429 Tutorial (OVIEW429, s. 11-12). k, Rise/Fall ölçümünün %10–%90 aralığıdır. ARINC 429 Standart: ½ bit ve 1 bit time geçişlerin başından (rampa başı) ölçülür. "
             "1 Bit Time ve ½ Bit Time µs değerleri Bit Rate NOM'dan hesaplanır.",
             "muted",
             wrap=True,

@@ -35,19 +35,49 @@ def save(fig, name):
     plt.close(fig)
 
 
-# ------------------------------------------------------------------ 1. ARINC 429 dalga formu
+# ------------------------------------------------------------------ 1. ARINC 429 ölçüm tanımları
+def fig_definitions():
+    """[R6] s. 12 şeklinin ölçekli karşılığı (HS nominal): tr/tf %10–%90, X ve Y geçiş başlarından."""
+    tr, tf, X, Y, A = 1.5, 1.5, 5.0, 10.0, 10.0
+    Tr, Tf = tr / 0.8, tf / 0.8
+    fig, ax = plt.subplots(figsize=(9, 4.2))
+    ax.plot([-1.5, 0, Tr, X, X + Tf, Y, Y + 0.6], [0, 0, A, A, 0, 0, -0.6 / Tr * A], color="#1F3864", lw=1.8)
+    for lv, lab in ((0.1, "%10"), (0.9, "%90")):
+        ax.axhline(lv * A, color="grey", lw=0.7, ls=":")
+        ax.text(-1.6, lv * A, lab, ha="right", va="center", fontsize=8)
+    ax.text(-1.6, 0, "%0", ha="right", va="center", fontsize=8); ax.text(-1.6, A, "%100", ha="right", va="center", fontsize=8)
+    for x in (0, X, Y):
+        ax.axvline(x, color="#C0392B", lw=0.8, ls="--")
+    for x in (0.1 * Tr, 0.9 * Tr, X + 0.1 * Tf, X + 0.9 * Tf):
+        ax.axvline(x, color="grey", lw=0.6)
+    ax.plot([0.1 * Tr, 0.9 * Tr, X + 0.1 * Tf, X + 0.9 * Tf], [0.1 * A, 0.9 * A, 0.9 * A, 0.1 * A], "o", color="grey", ms=4)
+    ax.plot([0, X, Y], [0, A, 0], "s", color="#C0392B", ms=5)
+    arr = lambda x0, x1, y, t, c, dy=0.45: (ax.annotate("", (x0, y), (x1, y), arrowprops=dict(arrowstyle="<->", color=c)),
+                                            ax.text((x0 + x1) / 2, y + dy, t, ha="center", fontsize=8, color=c))
+    arr(0, Y, A + 2.6, "1 bit time Y: yükselen rampanın başı → sonraki bitin rampa başı", "#C0392B")
+    arr(0, X, A + 1.2, "½ bit time X: yükselen rampanın başı (%0) → düşen rampanın başı (%100)", "#C0392B")
+    arr(0.1 * Tr, 0.9 * Tr, -1.4, "tr (%10→%90)", "#555555", dy=-1.0)
+    arr(X + 0.1 * Tf, X + 0.9 * Tf, -1.4, "tf (%90→%10)", "#555555", dy=-1.0)
+    arr(0, Tr, -3.6, "Tr = tr / 0.8", "#1F6FB2", dy=-1.0)
+    arr(X, X + Tf, -3.6, "Tf = tf / 0.8", "#1F6FB2", dy=-1.0)
+    ax.set_xlim(-3.2, Y + 1.0); ax.set_ylim(-5.6, A + 4.0)
+    ax.set_xlabel("Zaman (µs) – HS nominal: Y = 10 µs, X = 5 µs, tr = tf = 1.5 µs"); ax.set_ylabel("VDIFF (V)")
+    ax.set_title("Şekil 1 – ARINC 429 Standart ölçüm tanımları ([R6] s. 12): kare = X/Y referansı, daire = tr/tf noktaları")
+    save(fig, "f1_olcum_tanimlari.png")
+
+
+# ------------------------------------------------------------------ 2. ARINC 429 dalga formu
 def fig_waveform():
     ci = ConfigInputs(profile=HS, tx_profile=HS)
     d = compute_tx(ci)["single"]["NOM"]
-    Tr, Tf, P, B, A = d["Tr"], d["Tf"], d["line_p"], d["line_b"], d["vdiff"]
+    Tr, Tf, X, B, A = d["Tr"], d["Tf"], d["line_x"], d["line_b"], d["vdiff"]
     bits = [1, 0, 1, 1, 0]
-    # t0 = her bitin yükselen geçişinin %10 noktası; X ve Y bu noktalardan ölçülür ([R6] s. 12)
-    xs, ys = [-0.1 * Tr - 3.0], [0.0]
+    # t0 = her bitin yükselen rampasının başı; X ve Y bu noktadan ölçülür ([R6] s. 12, ARINC 429 Standart)
+    xs, ys = [-3.0], [0.0]
     for k, b in enumerate(bits):
         t0 = k * B
         lv = A if b else -A
-        r0 = t0 - 0.1 * Tr
-        xs += [r0, r0 + Tr, t0 + P - 0.1 * Tf, t0 + P - 0.1 * Tf + Tf]
+        xs += [t0, t0 + Tr, t0 + X, t0 + X + Tf]
         ys += [0, lv, lv, 0]
     xs.append(len(bits) * B + 4 * B); ys.append(0)
     fig, ax = plt.subplots(figsize=(9, 3.4))
@@ -59,14 +89,14 @@ def fig_waveform():
         ax.text(k * B + B / 2, A + 2.2, str(bits[k]), ha="center", fontsize=10, fontweight="bold")
     ax.annotate("", (0, -A - 2), (B, -A - 2), arrowprops=dict(arrowstyle="<->"))
     ax.text(B / 2, -A - 3.6, "Y = 1 bit (10 µs)", ha="center", fontsize=8)
-    ax.annotate("", (0, A + 0.8), (P, A + 0.8), arrowprops=dict(arrowstyle="<->", color="#C0392B"))
-    ax.text(P + 0.6, A + 0.8, "X = ½ bit (%10 → %10)", ha="left", va="center", color="#C0392B", fontsize=8)
+    ax.annotate("", (0, A + 0.8), (X, A + 0.8), arrowprops=dict(arrowstyle="<->", color="#C0392B"))
+    ax.text(X + 0.6, A + 0.8, "X = ½ bit (rampa başı → rampa başı)", ha="left", va="center", color="#C0392B", fontsize=8)
     ax.annotate("", (5 * B, 1.5), (9 * B, 1.5), arrowprops=dict(arrowstyle="<->", color="#1E8449"))
     ax.text(7 * B, 2.6, "Word Gap ≥ 4 bit NULL", ha="center", color="#1E8449", fontsize=8)
     ax.set_xlim(-14, 9 * B + 2); ax.set_ylim(-A - 5, A + 4.5)
     ax.set_xlabel("Zaman (µs)"); ax.set_ylabel("VDIFF = A − B (V)")
-    ax.set_title("Şekil 1 – ARINC 429 bipolar RZ dalga formu (HS, nominal, HI-8597 eğimi 1.5 µs)")
-    save(fig, "f1_dalga_formu.png")
+    ax.set_title("Şekil 2 – ARINC 429 bipolar RZ dalga formu (HS, nominal, HI-8597 eğimi 1.5 µs)")
+    save(fig, "f2_dalga_formu.png")
 
 
 # ------------------------------------------------------------------ 2. RX eşik geçişleri
@@ -83,14 +113,14 @@ def fig_rx_threshold(prof, name, title):
         ax.plot(xa, ya, color=COL[c], lw=1.6, label=f"Giriş VDIFF (A = {A:g} V)")
         ax.axhline(d["V1"], color="#8E44AD", ls="--", lw=0.8)
         ax.axhline(d["VN"], color="#D68910", ls="--", lw=0.8)
-        ax.text(0.02 * tmax, d["V1"] + 0.25, f"V1 = {d['V1']:g} V", va="bottom", fontsize=7, color="#8E44AD")
-        ax.text(0.02 * tmax, d["VN"] + 0.25, f"VN = {d['VN']:g} V", va="bottom", fontsize=7, color="#D68910")
+        ax.text(0.60 * tmax, d["V1"] + 0.25, f"V1 = {d['V1']:g} V", va="bottom", fontsize=7, color="#8E44AD")
+        ax.text(0.60 * tmax, d["VN"] + 0.25, f"VN = {d['VN']:g} V", va="bottom", fontsize=7, color="#D68910")
         ax.plot([d["ton"], d["toff"]], [d["V1"], d["VN"]], "o", color="black", ms=4)
-        # X: yükselen geçişin %10 noktasından (hs) düşen geçişin %10 noktasına (%90 seviyesi)
+        # X (ARINC 429 Standart): yükselen rampanın başından (hs = 0) düşen rampanın başına (fs)
         hs = d["hs"]
-        ax.plot([hs, hs + th], [0.1 * A, 0.9 * A], "s", color=COL[c], ms=4)
+        ax.plot([hs, hs + th], [0.0, A], "s", color=COL[c], ms=4)
         ax.annotate("", (hs, 0.75 * A), (hs + th, 0.75 * A), arrowprops=dict(arrowstyle="<->", color=COL[c]))
-        ax.text(hs + th / 2, 0.75 * A + 0.3, f"X (%10 → %10) = {th:g} µs", ha="center", fontsize=7, color=COL[c])
+        ax.text(hs + th / 2, 0.75 * A + 0.3, f"X = {th:g} µs", ha="center", fontsize=7, color=COL[c])
         lo = -3.0
         ax.plot([0, d["oon"], d["oon"], d["ooff"], d["ooff"], d["tend"]], [lo, lo, lo + 2.2, lo + 2.2, lo, lo],
                 color="black", lw=1.3, label="FPGA'da görülen RX çıkışı")
@@ -101,7 +131,7 @@ def fig_rx_threshold(prof, name, title):
         ax.set_title(f"{c}: X = {th:g} µs, tr = {d['tr']:g} µs, tf = {d['tf']:g} µs, "
                      f"Dr = {d['don']:.3f} µs, Df = {d['doff']:.3f} µs", fontsize=8.5)
         ax.legend(loc="center right", fontsize=7)
-    axs[-1].set_xlabel("Zaman (µs) – 0 = giriş yükselen rampasının başlangıcı · kare: X'in %10 ölçüm noktaları")
+    axs[-1].set_xlabel("Zaman (µs) – 0 = giriş yükselen rampasının başlangıcı · kare: X'in ölçüm noktaları (rampa başları)")
     fig.suptitle(title, fontsize=10)
     save(fig, name)
 
@@ -120,9 +150,9 @@ def fig_edge_delay():
     ax.text(25, 940, "HI-8591 trr / tfr aralığı 0…50 ns", ha="center", fontsize=8)
     ax.set_xlabel("Alıcı çıkış geçiş süresi t (10–90 %, ns)")
     ax.set_ylabel("G (ns)")
-    ax.set_title("Şekil 4 – Eşik anından FPGA algılamasına gecikme G(tP, t, v)")
+    ax.set_title("Şekil 5 – Eşik anından FPGA algılamasına gecikme G(tP, t, v)")
     ax.legend(fontsize=7, loc="center right")
-    save(fig, "f4_kenar_gecikmesi.png")
+    save(fig, "f5_kenar_gecikmesi.png")
 
 
 # ------------------------------------------------------------------ 4. Pulse bütçesi (şelale)
@@ -187,11 +217,10 @@ def fig_tx(prof, name, title):
     for c in ("MIN", "NOM", "MAX"):
         d = tx["single"][c]
         A, Tr, Tf = d["vdiff"], d["Tr"], d["Tf"]
-        r0 = d["ton_10"] - 0.1 * Tr
-        f0 = d["toff_10"] - 0.1 * Tf
+        r0, f0 = d["x_start"], d["x_end"]
         axs[1].plot([0, r0, r0 + Tr, f0, f0 + Tf, fb], [0, 0, A, A, 0, 0], color=COL[c], lw=1.4,
-                    label=f"{c}: tPLH→%10 = {d['ton_10']:.3f} µs, Pulse(%10→%10) = {d['line_p']:.3f} µs, "
-                          f"Vdiff = {A:g} V")
+                    label=f"{c}: tPLH→%10 = {d['ton_10']:.3f} µs, P_line(%10→%10) = {d['line_p']:.3f} µs, "
+                          f"X = {d['line_x']:.3f} µs, Vdiff = {A:g} V")
         axs[1].plot([d["ton_10"], d["toff_10"]], [0.1 * A, 0.9 * A], "o", color=COL[c], ms=4)
     axs[1].set_ylabel("VDIFF (V)")
     axs[1].set_xlabel("Zaman (µs) – 0 = FPGA TX1IN yükselen kenarı")
@@ -226,16 +255,20 @@ def tables():
 
 def main():
     os.makedirs(FIG, exist_ok=True)
+    for f in os.listdir(FIG):                       # eski numaralandırmadan kalan şekilleri temizle
+        if f.endswith(".png"):
+            os.remove(os.path.join(FIG, f))
+    fig_definitions()
     fig_waveform()
-    fig_rx_threshold(HS, "f2_rx_esik_hs.png", "Şekil 2 – HS: giriş rampası, alıcı eşikleri ve FPGA'da görülen Pulse (MIN / NOM / MAX)")
-    fig_rx_threshold(LS, "f3_rx_esik_ls.png", "Şekil 3 – LS 12.5 kbps: giriş rampası, alıcı eşikleri ve FPGA'da görülen Pulse")
+    fig_rx_threshold(HS, "f3_rx_esik_hs.png", "Şekil 3 – HS: giriş rampası, alıcı eşikleri ve FPGA'da görülen Pulse (MIN / NOM / MAX)")
+    fig_rx_threshold(LS, "f4_rx_esik_ls.png", "Şekil 4 – LS 12.5 kbps: giriş rampası, alıcı eşikleri ve FPGA'da görülen Pulse")
     fig_edge_delay()
-    fig_budget(HS, "f5_pulse_butcesi_hs.png", "Şekil 5 – HS Pulse bütçesi: P = X + Er + Ef + Df − Dr (µs)")
-    fig_budget(LS, "f6_pulse_butcesi_ls.png", "Şekil 6 – LS 12.5 kbps Pulse bütçesi (µs)")
-    fig_windows(HS, "f7_pencereler_hs.png", "Şekil 7 – HS RX kabul pencereleri (50 MHz) ve TX nominal değerleri")
-    fig_windows(LS, "f8_pencereler_ls.png", "Şekil 8 – LS 12.5 kbps RX kabul pencereleri (50 MHz) ve TX nominal değerleri")
-    fig_tx(HS, "f9_tx_hs.png", "Şekil 9 – HS TX zinciri: FPGA → HI-8597 → hat (MIN / NOM / MAX)")
-    fig_tx(LS, "f10_tx_ls.png", "Şekil 10 – LS TX zinciri: FPGA → HI-8597 → hat (MIN / NOM / MAX)")
+    fig_budget(HS, "f6_pulse_butcesi_hs.png", "Şekil 6 – HS Pulse bütçesi: P = X + Er + Ef + Df − Dr (µs)")
+    fig_budget(LS, "f7_pulse_butcesi_ls.png", "Şekil 7 – LS 12.5 kbps Pulse bütçesi (µs)")
+    fig_windows(HS, "f8_pencereler_hs.png", "Şekil 8 – HS RX kabul pencereleri (50 MHz) ve TX nominal değerleri")
+    fig_windows(LS, "f9_pencereler_ls.png", "Şekil 9 – LS 12.5 kbps RX kabul pencereleri (50 MHz) ve TX nominal değerleri")
+    fig_tx(HS, "f10_tx_hs.png", "Şekil 10 – HS TX zinciri: FPGA → HI-8597 → hat (MIN / NOM / MAX)")
+    fig_tx(LS, "f11_tx_ls.png", "Şekil 11 – LS TX zinciri: FPGA → HI-8597 → hat (MIN / NOM / MAX)")
     tables()
     print("Şekiller:", FIG)
 

@@ -105,6 +105,10 @@ def compute_tx(ci, override: str = "Kapalı", rm: RegMap | None = None) -> dict:
         line_null[1] - (0.9 * Tf[1] + 0.1 * Tr[1]),
         line_null[2] - (0.9 * Tf[0] + 0.1 * Tr[0]),
     )
+    # ARINC 429 Standart ½ bit time (X): yükselen rampanın başından düşen rampanın başına (OVIEW429 s. 12).
+    # Yükselen rampa %10 noktasından 0.1·Tr önce, düşen rampa %10 noktasından (%90 seviyesi) 0.1·Tf önce başlar:
+    #   X = P_line − 0.1·Tf + 0.1·Tr  (Tr, Tf aynı köşeden: MIN darbe ↔ en yavaş eğim, MAX darbe ↔ en hızlı eğim)
+    line_x = tuple(line_pulse[i] + 0.1 * (Tr[2 - i] - Tf[2 - i]) for i in range(3))
     rate_act = (1000.0 / line_bit[2], 1000.0 / line_bit[1], 1000.0 / line_bit[0])
     rate_dev = max(abs(rate_act[0] - p.rate_nom), abs(rate_act[2] - p.rate_nom)) / p.rate_nom
 
@@ -119,6 +123,7 @@ def compute_tx(ci, override: str = "Kapalı", rm: RegMap | None = None) -> dict:
         "Line Driver Rise Time (%10–%90, µs)": drv_tr,
         "Line Driver Fall Time (%10–%90, µs)": drv_tf,
         "Hatta oluşan Pulse süresi (µs)": line_pulse,
+        "Hatta oluşan ½ Bit Time X (ARINC 429 Standart, µs)": line_x,
         "Hatta oluşan Null süresi (µs)": line_null,
         "Hatta oluşan 1 Bit Time (µs)": line_bit,
         "Pulse tepesinde düz bölge (µs)": flat_top,
@@ -156,6 +161,9 @@ def compute_tx(ci, override: str = "Kapalı", rm: RegMap | None = None) -> dict:
             tr_10_90=drv_tr[eidx],
             tf_10_90=drv_tf[eidx],
             line_p=line_pulse[idx],
+            line_x=line_x[idx],
+            x_start=ton_10 - 0.1 * tr_c,            # yükselen rampanın başı (ARINC 429 Standart X başlangıcı)
+            x_end=toff_10 - 0.1 * tf_c,             # düşen rampanın başı (X bitişi)
             line_b=line_bit[idx],
             lim_p=(thalf_lim[0], thalf_lim[2]),
             lim_b=(tbit_lim[0], tbit_lim[2]),
@@ -232,8 +240,8 @@ def compute_tx(ci, override: str = "Kapalı", rm: RegMap | None = None) -> dict:
         (f"TX Bit Rate sapması (clock + ±ppm) ≤ %{p.rate_tol * 100:g}", rate_dev <= p.rate_tol),
         ("Hatta oluşan 1 Bit Time (MIN…MAX) ARINC limiti içinde",
          line_bit[0] >= tbit_lim[0] - 1e-9 and line_bit[2] <= tbit_lim[2] + 1e-9),
-        ("Hatta oluşan ½ Bit Time / Pulse (MIN…MAX) ARINC limiti içinde",
-         line_pulse[0] >= thalf_lim[0] - 1e-9 and line_pulse[2] <= thalf_lim[2] + 1e-9),
+        ("Hatta oluşan ½ Bit Time X (MIN…MAX) ARINC limiti içinde",
+         line_x[0] >= thalf_lim[0] - 1e-9 and line_x[2] <= thalf_lim[2] + 1e-9),
         ("Pulse tepesinde düz bölge var (flat-top > 0)", flat_top[0] > 0),
         ("Null fazında düz bölge var (> 0)", flat_null[0] > 0),
         ("Word Gap MIN ≥ 4 × ARINC Min Bit Time", fpga_gap[0] >= 4 * tbit_lim[0] - 1e-9),
