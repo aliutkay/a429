@@ -130,39 +130,9 @@
   #outline(title: [İçindekiler], indent: 1.2em, depth: 2)
 ]
 
-// ================================================================== SEMBOLLER VE TERİMLER
+// ================================================================== SEMBOLLER
 #pagebreak()
-#heading(numbering: none)[Semboller ve terimler]
-
-Raporda İngilizce terimler teknik literatürdeki yaygın Türkçe karşılıklarıyla yazılmıştır; karşılıklar @tab:terim'de verilmiştir. Kısaltmalar (FPGA, RX, TX, TX BIT), ARINC-429 alan adları (Label, SDI, Data, SSM, Parity), hat seviyeleri (HIGH, NULL, LOW), hata bayrağı adları ve yazmaç adları özgün biçimleriyle kullanılmıştır.
-
-#figure(
-  table(
-    columns: (auto, auto),
-    align: (left, left),
-    toprule,
-    table.header([*Türkçe terim*], [*İngilizce karşılığı*]),
-    midrule,
-    [veri paketi], [word],
-    [bit süresi], [bit time],
-    [½ bit süresi], [½ bit time],
-    [boşluk (paketler arası)], [gap],
-    [anlık bozulma], [glitch],
-    [bit diyagnostik], [bit diagnostic],
-    [çözücü], [decoder],
-    [hata yeri tespiti], [fault localization],
-    [hat alıcı], [line receiver],
-    [hat sürücü], [line driver],
-    [IP çekirdeği], [IP core],
-    [yazmaç], [register],
-    [kayıt birimi], [logger],
-    [geri döngü], [loopback],
-    [hata enjeksiyonu], [fault injection],
-    [zaman damgası], [timestamp],
-    botrule,
-  ),
-  caption: [Terimler ve İngilizce karşılıkları.],
-) <tab:terim>
+#heading(numbering: none)[Semboller]
 
 #show figure.where(kind: table): set block(breakable: true)
 #figure(
@@ -225,7 +195,7 @@ Bu raporda, bu iki ihtiyacı birlikte karşılamak için geliştirilen yapıland
 
 == Problem tanımı
 
-=== FPGA hattı doğrudan gözlemleyemez
+=== Ölçüm düzlemi farkı
 
 ARINC-429'un zaman sınırları hat üzerinde tanımlıdır. FPGA ise hattaki analog sinyali değil, hat alıcı entegresinin ürettiği lojik sinyali okur. Bu iki sinyal arasındaki fark dört etkiden kaynaklanır:
 
@@ -236,15 +206,15 @@ ARINC-429'un zaman sınırları hat üzerinde tanımlıdır. FPGA ise hattaki an
 
 Bu etkilerin toplamı küçük değildir. Yüksek hızda 4.75–5.25 µs olan ½ bit süresi aralığı, FPGA girişinde 1.72–7.76 µs aralığına genişleyebilir; düşük hızda 38–42 µs olan aralık 20.6–55.5 µs olur (@sec:zaman). Sınırları yalnızca standarttaki değerlere göre belirlenen bir test düzeneği uygun sinyalleri reddedebilir; sınırları deneme yanılmayla genişletilmiş bir düzenek ise hatalı sinyalleri kabul edebilir.
 
-=== Kabul sınırları entegreye bağlıdır
+=== Kabul sınırlarının entegre bağımlılığı
 
 Doğru kabul sınırları; hat alıcı entegrenin eşik gerilimlerine, yayılım gecikmelerine ve çıkış geçiş sürelerine, FPGA'nın giriş standardına, sistem saatine ve verici tarafında hat sürücünün kenar eğimleri ile gecikmelerine bağlıdır. Bu bileşenlerden biri değiştiğinde sınırların yeniden hesaplanması gerekir. Hesap çok sayıda en kötü durum koşulu, yuvarlama yönü ve ölçüm noktası yorumu içerdiğinden elle yapıldığında hataya açıktır.
 
-=== Geçti/kaldı sonucu yetersizdir
+=== Hata kaynağının belirlenmesi
 
 Yalnızca geçti veya kaldı sonucu veren bir test, hatanın hangi kanalda, hangi veri bitinde ve ne zaman oluştuğunu göstermez. Bu bilgi olmadan hatanın hat sürücüden mi, hat alıcıdan mı, FPGA tasarımından mı yoksa kablolamadan mı kaynaklandığı belirlenemez.
 
-=== Farklı test amaçları farklı ayar gerektirir
+=== Test amaçlarının çeşitliliği
 
 Kabul testi standarda uygun her sinyalin kabul edildiğini, sınır testi alıcının sınırın hemen içinde ve dışında doğru karar verdiğini, hata enjeksiyonu testi ise Parity hatası, boşluk ihlali ve hız uyuşmazlığı gibi durumların doğru sınıflandırıldığını göstermelidir. Uzun süreli testlerde ise arayüzün bilgisayara bağlı kalmadan izlenmesi gerekir.
 
@@ -1067,7 +1037,7 @@ Aynı hat sürücü ve aynı eğim ayarında yükselen ve düşen kenar aynı RC
   caption: [Verici zinciri: FPGA TX1IN çıkışı ve HI-8597 hat çıkışı, MIN / NOM / MAX. Daireler HI-8597'nin %10 ölçüm noktalarını gösterir; $X_"line"$ rampa başlarından ölçülür.],
 ) <fig:tx>
 
-=== Eğim, düz bölgeler ve verici kontrolleri
+=== Eğim, düz bölge ve verici kontrolleri
 
 HI-8597'nin eğim seçme girişi profile göre ayarlanır: $R > 14.5$ kbps ise 1.5 µs, aksi halde 10 µs eğim seçilir @hi8597. HIGH/LOW ve NULL kısımlarındaki düz bölge rampa başlarından hesaplanır:
 
@@ -1263,11 +1233,11 @@ Platformun ve raporun doğruluğu dört yoldan sağlanmıştır:
 
 == Sınırlar <sec:sinirlar>
 
-=== Baskın etki
+=== Baskın zamanlama etkisi
 
 HS'te $|E_r| + |E_f|$ 3 µs'yi aşarken hat alıcı gecikmesi yaklaşık 1 µs'dir. $P_"min"$'in küçük çıkmasının (1.72 µs) nedeni, en zayıf geçerli genliğin (6.5 V), en yüksek eşiğin (6.5 V) ve en yavaş eğimin (2 µs) aynı anda seçilmesidir; bu birleşim fiziksel olarak mümkün olduğundan sınırlar bu köşeyi kapsamak zorundadır.
 
-=== Kablo ve kenar biçimi
+=== Kablo ve kenar modeli
 
 Kablo etkisi ayrıca modellenmez (V3) ve kenarlar doğrusal kabul edilir (V1).
 
@@ -1283,7 +1253,7 @@ Referans cihazın zaman damgası 1 µs çözünürlüktedir; bu nedenle referans
 
 @tab:hatayeri'deki çıkarımlar olasılık belirtir; kesin sonuç için şüpheli bileşenin ölçüm cihazıyla ayrıca incelenmesi gerekebilir.
 
-=== Doğrulanmamış profiller
+=== Doğrulanmamış entegre profilleri
 
 HI-8585, HI-8592 ve HS-3182 hat sürücü profilleri bu çalışmada datasheet'lerle doğrulanmamıştır.
 
