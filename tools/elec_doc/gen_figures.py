@@ -108,8 +108,8 @@ def fig_definitions():
     ax.plot(*zip(*pts), "o", ms=3.2, color=GREY, zorder=3)
     ax.plot([0, X, Y], [0, A, 0], "s", ms=4, color=VERM, zorder=3)
     ax.set_xlim(-1.4, Y + 0.9)
-    dim(ax, 0, Y, A + 2.9, r"$Y$ : 1 bit time", VERM, dy=0.25)
-    dim(ax, 0, X, A + 1.3, r"$X$ : ½ bit time", VERM, dy=0.25)
+    dim(ax, 0, Y, A + 2.9, r"$Y$ : bit süresi", VERM, dy=0.25)
+    dim(ax, 0, X, A + 1.3, r"$X$ : ½ bit süresi", VERM, dy=0.25)
     dim(ax, 0.1 * Tr, 0.9 * Tr, -1.3, r"$t_r$", GREY, dy=-0.35, va="top")
     dim(ax, X + 0.1 * Tf, X + 0.9 * Tf, -1.3, r"$t_f$", GREY, dy=-0.35, va="top")
     dim(ax, 0, Tr, -3.6, r"$T_r = t_r/k$", BLUE, dy=-0.35, va="top")
@@ -145,7 +145,7 @@ def fig_bipolar():
     ax.set_xlim(-3, 9 * B + 1)
     dim(ax, 0, X, A + 1.0, r"$X$", VERM, dy=0.3, side="right")
     dim(ax, 0, B, -A - 2.3, r"$Y$", INK, dy=-0.4, va="top")
-    dim(ax, 5 * B, 9 * B, 2.0, r"word gap $\geq 4\,Y$ (NULL)", GREEN, dy=0.4)
+    dim(ax, 5 * B, 9 * B, 2.0, r"paketler arası boşluk $\geq 4\,Y$ (NULL)", GREEN, dy=0.4)
     ax.set_yticks([-A, 0, A], ["LO  −10 V", "NULL  0 V", "HI  +10 V"])
     ax.set_xlim(-3, 9 * B + 1)
     ax.set_ylim(-A - 6, A + 5)
@@ -158,13 +158,13 @@ def fig_chain():
     fig, ax = plt.subplots(figsize=(FULL_W, 1.45))
     ax.set_axis_off()
     blocks = [
-        ("ARINC 429\nhattı", r"$V_{\mathrm{DIFF}}(t)$"),
-        ("HI-8591\nkomparatör", r"$V_1$, $V_N$"),
+        ("ARINC-429\nhattı", r"$V_{\mathrm{DIFF}}(t)$"),
+        ("Hat alıcı\n(HI-8591)", r"$V_1$, $V_N$ eşikleri"),
         ("Yayılım\ngecikmesi", r"$t_{\mathrm{PLH}}$, $t_{\mathrm{PHL}}$"),
         ("Çıkış\nrampası", r"$t_{\mathrm{rr}}$, $t_{\mathrm{fr}}$"),
         ("FPGA giriş\ntamponu", r"$v = V_t / V_{\mathrm{CC}}$"),
         ("Örnekleme\nve sayaç", r"$f \pm \mathrm{ppm}$"),
-        ("RX decoder", "Pulse, Bit\npencereleri"),
+        ("RX çözücü", "bit süresi\nsınırları"),
     ]
     n, w, gap, h = len(blocks), 0.118, 0.026, 0.42
     x0 = (1 - (n * w + (n - 1) * gap)) / 2
@@ -294,7 +294,7 @@ def fig_null_region():
         p0, p1, b0, b1 = v["min_pulse"], v["max_pulse"], v["min_bit"], v["max_bit"]
         # Donanımın kabul bölgesi: min_pulse ≤ P ≤ max_pulse ve min_bit ≤ P + N < max_bit
         ax.add_patch(Polygon([(p0, b0 - p0), (p1, b0 - p1), (p1, b1 - p1), (p0, b1 - p0)], closed=True,
-                             fc=BLUE, alpha=0.16, ec=BLUE, lw=0.9, label="decoder kabul bölgesi (Pulse + Bit)"))
+                             fc=BLUE, alpha=0.16, ec=BLUE, lw=0.9, label="çözücünün kabul bölgesi"))
         # Fiziksel zarf (ε ve ppm eklenmeden): P ∈ [Pmin, Pmax], B ∈ [Bmin, Bmax]
         P = r.rows[ROW_PULSE]
         B = r.rows["Receiver çıkışı Bit Time (µs)"]
@@ -302,11 +302,11 @@ def fig_null_region():
                              closed=True, fc=INK, alpha=0.22, ec=INK, lw=0.6, label="fiziksel zarf (ε, ppm hariç)"))
         # Varsayımsal sabit Null penceresi
         ax.add_patch(Rectangle((p0, v["min_null"]), p1 - p0, v["max_null"] - v["min_null"], fill=False, ec=VERM,
-                               lw=0.9, ls=(0, (4, 2)), label="varsayımsal sabit Null penceresi"))
+                               lw=0.9, ls=(0, (4, 2)), label="varsayımsal sabit NULL sınırı"))
         tp, tb, tn = (x / f for x in tx["nom_clk"])
-        ax.plot(tp, tn, "v", color=INK, ms=5, label="TX nominal")
-        ax.set_xlabel(r"ölçülen Pulse $P$ (µs)")
-        ax.set_ylabel(r"ölçülen Null $N$ (µs)")
+        ax.plot(tp, tn, "v", color=INK, ms=5, label="verici nominal değeri")
+        ax.set_xlabel(r"ölçülen HIGH/LOW süresi $P$ (µs)")
+        ax.set_ylabel(r"ölçülen NULL süresi $N$ (µs)")
         ax.set_xlim(p0 - 0.08 * (p1 - p0), p1 + 0.08 * (p1 - p0))
         ax.set_ylim(0, v["max_null"] * 1.12)
         panel(ax, lab)
@@ -377,23 +377,23 @@ def fig_ip_arch():
     ax.set_ylim(0, 74)
     ax.set_axis_off()
     kw = dict(fs=7.0)
-    box(ax, 2, 64, 96, 8.5, "AXI4-Lite slave (AXIL Studio ile üretilir)",
-        "94 register · 64 KB adres penceresi · HS / LS / Custom yapılandırma seçimi · otomatik artan RAM okuma işaretçileri",
+    box(ax, 2, 64, 96, 8.5, "AXI4-Lite arayüzü (AXIL Studio ile üretilir)",
+        "94 yazmaç · 64 KB adres alanı · HS / LS / kullanıcı tanımlı yapılandırma · otomatik artan bellek okuma işaretçileri",
         fc="#E8F1F8", ec=BLUE, bold=True, fs=7.4)
     ax.add_patch(FancyBboxPatch((2, 1.5), 96, 59, boxstyle="round,pad=0,rounding_size=1.2", fc="none", ec=GREY,
                                 lw=0.6, ls=(0, (4, 2))))
     ax.text(3.5, 58.3, "arinc429_core", fontsize=6.8, color=GREY, va="center")
     arrow(ax, (50, 64), (50, 60.5), color=BLUE)
     # ortak bloklar
-    box(ax, 3.5, 42, 18.5, 10, "Reset senkronizörü", "asenkron assert\nsenkron bırakma", fs=6.8)
+    box(ax, 3.5, 42, 18.5, 10, "Reset senkronizörü", "asenkron etkinleşme\nsenkron bırakma", fs=6.8)
     box(ax, 3.5, 24, 18.5, 10, "Zaman damgası", "64 bit, tüm kayıtlarda\nortak zaman tabanı", fs=6.8)
     # TX kanalı
     y = 42
     ax.text(25, y + 12.3, "TX kanalı", fontsize=7.2, fontweight="bold", ha="left")
-    tx = [(25, 16, "Word Builder", "Label · SDI · Data\nSSM · parity"),
-          (44, 15, "Scheduler", "gecikme · periyot\nWord sayısı"),
-          (62, 16, "Word Transmitter", "Pulse · Null · Gap\nsüreleri"),
-          (81, 15, "Hat override", "HIGH · LOW\nNULL · HIGH-Z")]
+    tx = [(25, 16, "Paket oluşturucu", "Label · SDI · Data\nSSM · Parity"),
+          (44, 15, "Zamanlayıcı", "gecikme · periyot\npaket sayısı"),
+          (62, 16, "Gönderici", "HIGH/LOW · NULL\nboşluk süreleri"),
+          (81, 15, "Hat zorlama", "HIGH · LOW\nNULL · yüksek emp.")]
     for x, w, t, sub in tx:
         box(ax, x, y, w, 10, t, sub, **kw)
     for (x0, w0, *_), (x1, *_) in zip(tx, tx[1:]):
@@ -404,16 +404,16 @@ def fig_ip_arch():
     y = 24
     ax.text(25, y + 12.3, "TX BIT kanalı (verici geri okuma)", fontsize=7.2, fontweight="bold", ha="left")
     box(ax, 25, y, 34, 10, "TX BIT alıcısı", "RX kanalıyla aynı çözücü zinciri", **kw)
-    box(ax, 62, y, 34, 10, "Word Checker", "WORD_MISMATCH · NO_ECHO\nUNEXPECTED_WORD", **kw)
+    box(ax, 62, y, 34, 10, "Paket karşılaştırıcı", "WORD_MISMATCH · NO_ECHO\nUNEXPECTED_WORD", **kw)
     arrow(ax, (59, y + 5), (62, y + 5))
     arrow(ax, (70, 42), (70, 34), color=GREY)
-    ax.text(71.2, 38.4, "gönderilen Word", fontsize=6.2, color=GREY, ha="left", va="center")
+    ax.text(71.2, 38.4, "gönderilen paket", fontsize=6.2, color=GREY, ha="left", va="center")
     # RX kanalları
     y = 5
     ax.text(11, y + 12.3, r"RX kanalları RX0 … RX$n$ (en çok 16)", fontsize=7.2, fontweight="bold", ha="left")
-    rx = [("Senkronizör", "çok kademeli\nCDC"), ("Glitch filtresi", "GLITCH_SIZE\ngürültü sayacı"),
-          ("RX decoder", "Pulse / Bit\npencereleri"), ("Logger", "FREEZE\nDROP_CNT"),
-          ("Kayıt RAM'leri", "Word · Error\nBit Diagnostic")]
+    rx = [("Senkronizör", "çok kademeli\nCDC"), ("Bozulma filtresi", "anlık bozulma\nGLITCH_SIZE"),
+          ("RX çözücü", "bit süresi\nsınırları"), ("Kayıt birimi", "FREEZE\nDROP_CNT"),
+          ("Kayıt bellekleri", "paket · hata\nbit diyagnostik")]
     xs = [11 + i * 17.5 for i in range(5)]
     for (t, sub), x in zip(rx, xs):
         box(ax, x, y, 15, 10, t, sub, **kw)
@@ -432,11 +432,11 @@ def fig_flow():
     ax.set_axis_off()
     steps = [
         ("Profiller", "ARINC hız profili\nalıcı entegre\nFPGA · line driver\nsaat · tolerans"),
-        ("Analiz", "Pulse / Bit\npencereleri\nglitch · gap sınırı\ntutarlılık denetimi"),
-        ("Register", "CUST_PULSE\nCUST_BIT\nCUST_NOISE\nCUST_FILTER"),
-        ("Yükleme", "Debug Bridge\nAXI4-Lite\nCFG_APPLY\ngeri okuma"),
-        ("Yürütme", "loopback\nreferans cihaz\notonom PCS\nRTL simülasyonu"),
-        ("Sonuç", "Word · Error · Bit\nkayıtları\nPASS / FAIL\nve gerekçesi"),
+        ("Analiz", "bit süresi\nsınırları\nbozulma sınırları\ntutarlılık denetimi"),
+        ("Yazmaçlar", "CUST_PULSE\nCUST_BIT\nCUST_NOISE\nCUST_FILTER"),
+        ("Yükleme", "Debug Bridge\nAXI4-Lite\nCFG_APPLY\ngeri okuma kontrolü"),
+        ("Yürütme", "geri döngü\nreferans cihaz\notonom periyodik\ntest"),
+        ("Sonuç", "paket · hata · bit\nkayıtları\ngeçti / kaldı\nve gerekçesi"),
     ]
     w, gap = 14.0, 2.9
     for i, (t, sub) in enumerate(steps):
