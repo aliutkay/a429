@@ -197,6 +197,6 @@ RX kartında da logger kapalıyken veya hat sorunu varken belirgin bir uyarı ş
 - `.a429read`: Tek bir okuma oturumu (JSON).
 - Bağlıyken çalışma ayarları ayrıca AXIL Studio projesinde (`set_settings`) saklanır.
 
-## Elektriksel hesap dokümanı
+## Teknik rapor
 
-[`docs/elektriksel_hesaplar/ARINC429_Elektriksel_Hesaplar.pdf`](docs/elektriksel_hesaplar/ARINC429_Elektriksel_Hesaplar.pdf): RX/TX ARINC 429 zamanlama pencerelerinin kaynaklı (HI-8591, HI-8597, ARINC 429) elektriksel modeli ve sayısal çözümü (teknik rapor; kaynak `ARINC429_Elektriksel_Hesaplar.typ`). Şekiller, sayısal veri ve PDF `pip install -r tools/elec_doc/requirements.txt` sonrasında `py tools/elec_doc/build_doc.py` ile uygulamanın hesap motorundan yeniden üretilir.
+[`docs/teknik_rapor/A429_Test_Platformu_Teknik_Rapor.pdf`](docs/teknik_rapor/A429_Test_Platformu_Teknik_Rapor.pdf): ARINC 429 test platformunun (Test IP çekirdeği, A429 Tool, test senaryoları) teknik raporu. ARINC 429 ölçüm tanımları, IP mimarisi, uygulamanın ekran görüntüleriyle kullanımı, bileşene özgü alıcı/verici zamanlama analizi ve senaryo tabanlı test yöntemini içerir (kaynak `A429_Test_Platformu_Teknik_Rapor.typ`). Şekiller, sayısal veri, ekran görüntüleri ve PDF `pip install -r tools/elec_doc/requirements.txt` sonrasında `py tools/elec_doc/build_doc.py --shots` ile uygulamanın kendisinden yeniden üretilir.

@@ -1,4 +1,4 @@
-"""ARINC 429 elektriksel zamanlama raporunun şekillerini ve sayısal verisini üretir.
+"""A429 test platformu teknik raporunun şekillerini ve sayısal verisini üretir.
 
 Tüm sayılar uygulamanın kendi hesap motorundan (a429.model.compute, a429.txcfg.compute_tx)
 alınır; böylece rapor ile uygulama arasında fark oluşamaz.
@@ -6,8 +6,8 @@ alınır; böylece rapor ile uygulama arasında fark oluşamaz.
 Kullanım (repo kökünden):
     py tools/elec_doc/gen_figures.py
 Çıktı:
-    docs/elektriksel_hesaplar/fig/*.svg   (rapordaki şekiller, vektör)
-    docs/elektriksel_hesaplar/data/sonuclar.json   (rapor eklerindeki tabloların verisi)
+    docs/teknik_rapor/fig/*.svg   (rapordaki şekiller, vektör)
+    docs/teknik_rapor/data/sonuclar.json   (rapor tablolarının verisi)
 PDF'i de üretmek için: py tools/elec_doc/build_doc.py
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ from matplotlib.patches import FancyBboxPatch, Polygon, Rectangle  # noqa: E402
 from a429.model import ROW_PULSE, ConfigInputs, compute, _edge  # noqa: E402
 from a429.txcfg import compute_tx  # noqa: E402
 
-OUT = os.path.join(ROOT, "docs", "elektriksel_hesaplar")
+OUT = os.path.join(ROOT, "docs", "teknik_rapor")
 FIG = os.path.join(OUT, "fig")
 DATA = os.path.join(OUT, "data")
 HS, LS, LSW = "High Speed (100k)", "Low Speed (12.5k)", "Low Speed (12-14.5k)"
@@ -347,7 +347,137 @@ def fig_tx():
     save(fig, "f09_tx_hat.svg")
 
 
+# ------------------------------------------------------------------ blok diyagram yardımcıları
+def box(ax, x, y, w, h, title, sub=None, fc="#F4F4F4", ec=INK, fs=7.6, lw=0.6, bold=False):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.0,rounding_size=0.8",
+                                fc=fc, ec=ec, lw=lw))
+    if sub:
+        two = "\n" in sub
+        ax.text(x + w / 2, y + h * (0.74 if two else 0.64), title, ha="center", va="center", fontsize=fs,
+                fontweight="bold" if bold else "normal")
+        ax.text(x + w / 2, y + h * (0.33 if two else 0.28), sub, ha="center", va="center", fontsize=fs - 0.8,
+                color=GREY, linespacing=1.25)
+    else:
+        ax.text(x + w / 2, y + h / 2, title, ha="center", va="center", fontsize=fs,
+                fontweight="bold" if bold else "normal")
+
+
+def arrow(ax, p0, p1, color=INK, lw=0.7, style="-|>", text=None, tdx=0.0, tdy=0.0, fs=6.8, conn=None):
+    ax.annotate("", p1, p0, arrowprops=dict(arrowstyle=style, color=color, lw=lw, mutation_scale=7,
+                                            shrinkA=0, shrinkB=0, connectionstyle=conn or "arc3"))
+    if text:
+        ax.text((p0[0] + p1[0]) / 2 + tdx, (p0[1] + p1[1]) / 2 + tdy, text, ha="center", va="center",
+                fontsize=fs, color=GREY)
+
+
+# ------------------------------------------------------------------ Şekil: IP mimarisi
+def fig_ip_arch():
+    fig, ax = plt.subplots(figsize=(FULL_W, 4.5))
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 74)
+    ax.set_axis_off()
+    kw = dict(fs=7.0)
+    box(ax, 2, 64, 96, 8.5, "AXI4-Lite slave (AXIL Studio ile üretilir)",
+        "94 register · 64 KB adres penceresi · HS / LS / Custom yapılandırma seçimi · otomatik artan RAM okuma işaretçileri",
+        fc="#E8F1F8", ec=BLUE, bold=True, fs=7.4)
+    ax.add_patch(FancyBboxPatch((2, 1.5), 96, 59, boxstyle="round,pad=0,rounding_size=1.2", fc="none", ec=GREY,
+                                lw=0.6, ls=(0, (4, 2))))
+    ax.text(3.5, 58.3, "arinc429_core", fontsize=6.8, color=GREY, va="center")
+    arrow(ax, (50, 64), (50, 60.5), color=BLUE)
+    # ortak bloklar
+    box(ax, 3.5, 42, 18.5, 10, "Reset senkronizörü", "asenkron assert\nsenkron bırakma", fs=6.8)
+    box(ax, 3.5, 24, 18.5, 10, "Zaman damgası", "64 bit, tüm kayıtlarda\nortak zaman tabanı", fs=6.8)
+    # TX kanalı
+    y = 42
+    ax.text(25, y + 12.3, "TX kanalı", fontsize=7.2, fontweight="bold", ha="left")
+    tx = [(25, 16, "Word Builder", "Label · SDI · Data\nSSM · parity"),
+          (44, 15, "Scheduler", "gecikme · periyot\nWord sayısı"),
+          (62, 16, "Word Transmitter", "Pulse · Null · Gap\nsüreleri"),
+          (81, 15, "Hat override", "HIGH · LOW\nNULL · HIGH-Z")]
+    for x, w, t, sub in tx:
+        box(ax, x, y, w, 10, t, sub, **kw)
+    for (x0, w0, *_), (x1, *_) in zip(tx, tx[1:]):
+        arrow(ax, (x0 + w0, y + 5), (x1, y + 5))
+    arrow(ax, (96, y + 5), (99.8, y + 5))
+    ax.text(99.6, y + 12.3, "tx_high / tx_low / slp →", fontsize=6.2, ha="right", color=GREY)
+    # TX BIT kanalı
+    y = 24
+    ax.text(25, y + 12.3, "TX BIT kanalı (verici geri okuma)", fontsize=7.2, fontweight="bold", ha="left")
+    box(ax, 25, y, 34, 10, "TX BIT alıcısı", "RX kanalıyla aynı çözücü zinciri", **kw)
+    box(ax, 62, y, 34, 10, "Word Checker", "WORD_MISMATCH · NO_ECHO\nUNEXPECTED_WORD", **kw)
+    arrow(ax, (59, y + 5), (62, y + 5))
+    arrow(ax, (70, 42), (70, 34), color=GREY)
+    ax.text(71.2, 38.4, "gönderilen Word", fontsize=6.2, color=GREY, ha="left", va="center")
+    # RX kanalları
+    y = 5
+    ax.text(11, y + 12.3, r"RX kanalları RX0 … RX$n$ (en çok 16)", fontsize=7.2, fontweight="bold", ha="left")
+    rx = [("Senkronizör", "çok kademeli\nCDC"), ("Glitch filtresi", "GLITCH_SIZE\ngürültü sayacı"),
+          ("RX decoder", "Pulse / Bit\npencereleri"), ("Logger", "FREEZE\nDROP_CNT"),
+          ("Kayıt RAM'leri", "Word · Error\nBit Diagnostic")]
+    xs = [11 + i * 17.5 for i in range(5)]
+    for (t, sub), x in zip(rx, xs):
+        box(ax, x, y, 15, 10, t, sub, **kw)
+    for x0, x1 in zip(xs, xs[1:]):
+        arrow(ax, (x0 + 15, y + 5), (x1, y + 5))
+    ax.text(6.0, y + 5, "rx_high\nrx_low", fontsize=5.8, color=GREY, ha="center", va="center")
+    arrow(ax, (8.9, y + 5), (11, y + 5))
+    save(fig, "f10_ip_mimari.svg")
+
+
+# ------------------------------------------------------------------ Şekil: senaryo akışı
+def fig_flow():
+    fig, ax = plt.subplots(figsize=(FULL_W, 2.55))
+    ax.set_xlim(0, 100)
+    ax.set_ylim(-11, 33)
+    ax.set_axis_off()
+    steps = [
+        ("Profiller", "ARINC hız profili\nalıcı entegre\nFPGA · line driver\nsaat · tolerans"),
+        ("Analiz", "Pulse / Bit\npencereleri\nglitch · gap sınırı\ntutarlılık denetimi"),
+        ("Register", "CUST_PULSE\nCUST_BIT\nCUST_NOISE\nCUST_FILTER"),
+        ("Yükleme", "Debug Bridge\nAXI4-Lite\nCFG_APPLY\ngeri okuma"),
+        ("Yürütme", "loopback\nreferans cihaz\notonom PCS\nRTL simülasyonu"),
+        ("Sonuç", "Word · Error · Bit\nkayıtları\nPASS / FAIL\nve gerekçesi"),
+    ]
+    w, gap = 14.0, 2.9
+    for i, (t, sub) in enumerate(steps):
+        x = 0.5 + i * (w + gap)
+        ax.add_patch(FancyBboxPatch((x, 3), w, 26, boxstyle="round,pad=0,rounding_size=0.9",
+                                    fc="#E8F1F8" if i in (1, 2) else "#F4F4F4", ec=INK, lw=0.6))
+        ax.text(x + w / 2, 25.3, f"{i + 1}. {t}", ha="center", va="center", fontsize=7.0, fontweight="bold")
+        ax.text(x + w / 2, 13.0, sub, ha="center", va="center", fontsize=6.0, color="#404040", linespacing=1.35)
+        if i:
+            arrow(ax, (x - gap, 16), (x, 16))
+    x0 = 0.5 + w / 2
+    x5 = 0.5 + 5 * (w + gap) + w / 2
+    ax.annotate("", (x0, 3), (x5, 3), arrowprops=dict(arrowstyle="-|>", color=VERM, lw=0.8, mutation_scale=7,
+                connectionstyle="arc3,rad=-0.10", shrinkA=0, shrinkB=0))
+    ax.text(50, -9.5, "senaryo iyileştirme: bileşen, sınır veya test amacı değişikliği", ha="center", fontsize=6.8,
+            color=VERM)
+    save(fig, "f11_senaryo_akisi.svg")
+
+
 # ------------------------------------------------------------------ sayısal veri
+def scenario_variants():
+    """Senaryo parametresi değişiminin RX register değerlerine etkisi (Bölüm 7 tablosu)."""
+    base = dict(profile=HS, tx_profile=HS)
+    variants = [
+        ("Referans: HS, 50 MHz, ε = %5", {}),
+        ("Sistem saati 100 MHz", {"clk_mhz": 100.0}),
+        ("Test toleransı ε = 0", {"err": 0.0}),
+        ("Test toleransı ε = %10", {"err": 0.10}),
+        ("½ bit referansı %50 – %50", {"half_ref": "%50 – %50"}),
+        ("Hız profili LS 12–14.5 kbps", {"profile": LSW}),
+    ]
+    rows = []
+    for name, kw in variants:
+        r = compute(ConfigInputs(**{**base, **kw}))
+        v = r.vars
+        rows.append({"name": name, "clk": v["clk_mhz"], "min_pulse": v["min_pulse"], "max_pulse": v["max_pulse"],
+                     "min_bit": v["min_bit"], "max_bit": v["max_bit"], "gf": v["glitch_filter_size"],
+                     "ok": all(ok for _, ok in r.checks)})
+    return rows
+
+
 def dump_data():
     out = {}
     for key, prof in (("HS", HS), ("LS", LS), ("LSW", LSW)):
@@ -363,6 +493,7 @@ def dump_data():
             "tx_rows": [[k, [round(x, 6) for x in v]] for k, v in tx["rows"].items()],
             "tx_clk": {"pulse": tx["nom_clk"][0], "bit": tx["nom_clk"][1], "null": tx["nom_clk"][2], "gap": tx["gap_clk"]},
         }
+    out["scenarios"] = scenario_variants()
     with open(os.path.join(DATA, "sonuclar.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
 
@@ -382,6 +513,8 @@ def main():
     fig_budget()
     fig_null_region()
     fig_tx()
+    fig_ip_arch()
+    fig_flow()
     dump_data()
     print("Şekiller:", FIG)
 

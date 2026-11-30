@@ -1204,5 +1204,67 @@
    "null": 2000,
    "gap": 16000
   }
- }
+ },
+ "scenarios": [
+  {
+   "name": "Referans: HS, 50 MHz, ε = %5",
+   "clk": 50.0,
+   "min_pulse": 81,
+   "max_pulse": 408,
+   "min_bit": 463,
+   "max_bit": 539,
+   "gf": 20,
+   "ok": true
+  },
+  {
+   "name": "Sistem saati 100 MHz",
+   "clk": 100.0,
+   "min_pulse": 163,
+   "max_pulse": 815,
+   "min_bit": 926,
+   "max_bit": 1077,
+   "gf": 40,
+   "ok": true
+  },
+  {
+   "name": "Test toleransı ε = 0",
+   "clk": 50.0,
+   "min_pulse": 85,
+   "max_pulse": 388,
+   "min_bit": 487,
+   "max_bit": 513,
+   "gf": 21,
+   "ok": true
+  },
+  {
+   "name": "Test toleransı ε = %10",
+   "clk": 50.0,
+   "min_pulse": 77,
+   "max_pulse": 427,
+   "min_bit": 438,
+   "max_bit": 564,
+   "gf": 19,
+   "ok": true
+  },
+  {
+   "name": "½ bit referansı %50 – %50",
+   "clk": 50.0,
+   "min_pulse": 104,
+   "max_pulse": 380,
+   "min_bit": 463,
+   "max_bit": 539,
+   "gf": 26,
+   "ok": true
+  },
+  {
+   "name": "Hız profili LS 12–14.5 kbps",
+   "clk": 50.0,
+   "min_pulse": 731,
+   "max_pulse": 3007,
+   "min_bit": 3193,
+   "max_bit": 4485,
+   "gf": 182,
+   "ok": true
+  }
+ ]
 }

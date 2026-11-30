@@ -47,7 +47,8 @@ class _SimChannel:
         self.now = ts + 123_456
         for i in range(n_err):
             t = self.wmem[(n_words - n_err + i) % 256][1] + 77
-            self.emem[i % 256] = [0, t, 1 << rnd.randrange(12), rnd.randrange(32), self.wmem[i % 256][2]]
+            # Yalnız decoder'ın üretebildiği kodlar (bit 0–7); bit 11 (LABEL_FILTERED) IP'de ayrılmıştır
+            self.emem[i % 256] = [0, t, 1 << rnd.randrange(8), rnd.randrange(32), self.wmem[i % 256][2]]
 
 
 class SimClient:
