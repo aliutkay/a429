@@ -29,21 +29,20 @@
 #set par(justify: true, leading: 0.62em, first-line-indent: 0em, spacing: 0.95em)
 #set heading(numbering: "1.1.1")
 #show heading.where(level: 1): it => {
-  v(1.1em)
-  set text(12.5pt, weight: "bold")
-  it
-  v(0.35em)
+  pagebreak(weak: true)
+  v(0.4em)
+  set text(15pt, weight: "bold")
+  block(below: 0.9em, it)
 }
 #show heading.where(level: 2): it => {
-  v(0.6em)
-  set text(11pt, weight: "bold")
-  it
-  v(0.2em)
+  v(0.7em)
+  set text(12pt, weight: "bold")
+  block(below: 0.55em, it)
 }
 #show heading.where(level: 3): it => {
-  v(0.3em)
-  set text(10.5pt, weight: "bold", style: "italic")
-  it
+  v(0.45em)
+  set text(10.5pt, weight: "bold")
+  block(below: 0.45em, it)
 }
 #set math.equation(numbering: "(1)", supplement: [Denk.])
 #show math.equation.where(block: true): set block(spacing: 1.0em)
@@ -142,7 +141,7 @@
     toprule,
     table.header([*Sembol*], [*Tanım*], [*Birim*]),
     midrule,
-    table.cell(colspan: 3)[_ARINC-429 profili_],
+    table.cell(colspan: 3)[*ARINC-429 profili*],
     $R_"MIN", R_"NOM", R_"MAX"$, [Profilin en düşük, nominal ve en yüksek bit hızı], [kbps],
     $Y = T_"bit"$, [Bit süresi: yükselen rampa başından sonraki bitin rampa başına], [µs],
     $X = T_(1\/2)$, [½ bit süresi: yükselen rampa başından düşen rampa başına (HIGH/LOW kısmı)], [µs],
@@ -151,7 +150,7 @@
     $T_r, T_f$, [Tam rampa süresi (%0–%100), $T = t\/k$], [µs],
     $k$, [%10–%90 aralığının tam rampaya oranı (0.8)], [—],
     $A$, [Hat alıcı girişindeki diferansiyel genlik], [V],
-    table.cell(colspan: 3)[_Hat alıcı (HI-8591) ve FPGA_],
+    table.cell(colspan: 3)[*Hat alıcı (HI-8591) ve FPGA*],
     $V_1, V_N$, [Veri (ONE/ZERO) ve NULL karar eşikleri], [V],
     $c_r, c_f$, [$X$ başlangıç ve bitiş noktalarının rampa üzerindeki konumu], [—],
     $E_r, E_f$, [Yükselen / düşen kenar eşik sapması], [µs],
@@ -163,11 +162,11 @@
     $P$, [FPGA'da ölçülen HIGH/LOW süresi], [µs],
     $N$, [FPGA'da ölçülen NULL süresi], [µs],
     $B$, [FPGA'da ölçülen bit süresi], [µs],
-    table.cell(colspan: 3)[_Saat ve sayaç_],
+    table.cell(colspan: 3)[*Saat ve sayaç*],
     $f, f_"lo", f_"hi"$, [Sistem saati ve ±ppm toleranslı uçları], [MHz],
     $epsilon$, [Test toleransı (güvenlik payı)], [—],
     $C$, [Saat çevrimi cinsinden sınır değeri], [clk],
-    table.cell(colspan: 3)[_Hat sürücü (HI-8597)_],
+    table.cell(colspan: 3)[*Hat sürücü (HI-8597)*],
     $P_"FPGA"$, [FPGA'nın ürettiği HIGH/LOW süresi], [µs],
     $Delta_"thr", Delta_"drv"$, [FPGA → hat sürücü eşik kayması, hat sürücü gecikme asimetrisi], [µs],
     $P_"line"$, [Hattaki HIGH/LOW süresi, %10 → %10 noktaları arası (HI-8597 tanımı)], [µs],
@@ -354,89 +353,50 @@ $ t_r = t(0.9 A) - t(0.1 A) quad "(yükselen)", quad quad t_f = t(0.1 A) - t(0.9
 // ================================================================== 3 IP ÇEKİRDEĞİ
 = FPGA IP çekirdeği <sec:ip>
 
-== Genel mimari
+== Genel yapı
 
-IP çekirdeği (`arinc429_ip`, sürüm 2.1.0), AXI4-Lite arayüzü üzerinden yapılandırılan ve okunan, tek saat alanında çalışan bir FPGA tasarımıdır (@fig:ip). Dört bölümden oluşur:
+IP çekirdeği, ARINC-429 arayüzünü FPGA içinde test edilebilir ve izlenebilir kılan bir tasarımdır. AXI4-Lite arayüzü üzerinden yapılandırılır ve okunur; uygulama bütün işlemlerini bu arayüz üzerinden yürütür (@fig:ip). Dört bölümden oluşur:
 
+- Alıcı (RX) kanalları: en çok 16 bağımsız alıcı.
 - Verici (TX) kanalı: veri paketini oluşturur, gönderim zamanını belirler ve hattı sürer.
-- Verici geri okuma (TX BIT) kanalı: verici hattını kart üzerindeki ayrı bir hat alıcı ile dinler ve gönderilen her veri paketini geri okunan değerle karşılaştırır.
-- Alıcı (RX) kanalları: sentez öncesinde 0 ile 16 arasında seçilebilen sayıda bağımsız alıcı.
-- Ortak bloklar: reset senkronizörü ve bütün kayıtlarda ortak zaman tabanı olarak kullanılan 64 bit zaman damgası.
-
-AXI4-Lite arayüzü, AXIL Studio aracı ile yazmaç haritasından otomatik üretilir. Yazmaç haritasının tek kaynağı uygulama ile paylaşılan `a429/ipmap.py` dosyasıdır; böylece donanım, uygulama ve simülatör her zaman aynı haritayı kullanır. IP çekirdeği `IP_ID`, `IP_VERSION`, `CAPS`, `CAPS_MEM` ve `CLK_HZ` yazmaçlarıyla kimliğini, kanal sayısını, bellek derinliklerini ve sistem saatini bildirir; uygulama bu bilgilerle kendini IP çekirdeğine uyarlar.
+- Verici geri okuma (TX BIT) kanalı: verici hattını kart üzerindeki ayrı bir hat alıcı ile dinler.
+- Ortak bloklar: reset senkronizörü ve bütün kayıtlarda kullanılan 64 bit zaman damgası.
 
 #figure(
   image("fig/f10_ip_mimari.svg", width: 100%),
   caption: [FPGA IP çekirdeğinin blok yapısı.],
 ) <fig:ip>
 
-== Yapılandırma kümeleri
+IP çekirdeği üreticiden bağımsız VHDL ile yazılmıştır ve AMD, Intel ve Microchip FPGA araçlarında kullanılabilir. Kanal sayısı, bellek derinlikleri ve sistem saati sentez öncesinde seçilir. Bir alıcı, bir verici ve verici geri okuma kanalıyla AMD Artix-7 üzerinde yaklaşık 3300 LUT ve 10 blok bellek kullanır. İşlevsel doğruluğu 20 VHDL testi ve 13 biçimsel ispatla doğrulanmıştır.
 
-Her alıcı ve verici kanalı üç yapılandırma kümesinden birini kullanır: sistem saatine göre hesaplanmış *yüksek hız (HS)* ve *düşük hız (LS)* ön ayarları ile yazmaçlardan yazılan *kullanıcı tanımlı (Custom)* küme. Seçim `CFG.SEL` alanıyla yapılır ve `CFG.APPLY` ile uygulanır. Alıcı yeni yapılandırmayı yalnızca veri paketi almıyorken devreye alır; verici ise gönderim sürüyorsa paket bitene kadar bekler. Böylece yapılandırma değişikliği yarım kalmış bir veri paketini bozmaz. Etkin değerler `ACT_*` yazmaçlarından geri okunabilir; uygulama bu sayede kartta etkin olan yapılandırmanın beklenen değerlerle eşleştiğini doğrular (@fig:s-aktif). Bu yapı, kabul sınırlarının ve anlık bozulma toleranslarının FPGA yeniden programlanmadan, çalışma sırasında değiştirilmesini sağlar.
+== Temel yetenekler
+
+@tab:yetenek, IP çekirdeğinin test ve doğrulama sürecine sağladığı yetenekleri özetler. Bu yeteneklerin tamamı uygulama tarafından yönetilir ve analiz edilir (@sec:app).
 
 #figure(
   table(
     columns: (auto, 1fr),
     align: (left, left),
     toprule,
-    table.header([*Yazmaç*], [*Alanlar*]),
+    table.header([*Yetenek*], [*Açıklama*]),
     midrule,
-    [`RXn_CUST_PULSE`], [`MIN`, `MAX`: kabul edilen en kısa ve en uzun HIGH/LOW süresi (clk)],
-    [`RXn_CUST_BIT`], [`MIN`, `MAX`: kabul edilen en kısa ve en uzun bit süresi (clk)],
-    [`RXn_CUST_NOISE`], [`PULSE_ERR`, `NULL_ERR`: HIGH/LOW ve NULL kısmında izin verilen anlık bozulma süresi (clk)],
-    [`RXn_CUST_FILTER`], [`GLITCH_SIZE`: anlık bozulma filtre boyutu; `GAP_ERR`: boşlukta izin verilen bozulma süresi (clk)],
-    [`TX_CUST_TIMING`], [`PULSE_DUR`, `NULL_DUR`: vericinin ürettiği HIGH/LOW ve NULL süreleri (clk)],
-    [`RXn_CFG`, `TX_CFG`], [`SEL`: HS / LS / kullanıcı tanımlı seçimi; `APPLY`: uygulama komutu],
+    [Çalışma sırasında yapılandırma], [Kabul sınırları ve anlık bozulma toleransları FPGA yeniden programlanmadan yazmaçlar üzerinden değiştirilir; yüksek hız, düşük hız ve kullanıcı tanımlı ayarlar arasında geçilebilir. Etkin değerler geri okunarak doğrulanır.],
+    [Bit süresi denetimi], [Alınan her bitin HIGH/LOW süresi ve bit süresi saat çevrimi doğruluğunda ölçülür ve sınırlarla karşılaştırılır (@sec:cozucu).],
+    [Hata sınıflandırma], [Hatalar sekiz fiziksel ve üç doğrulama hata bayrağı ile türüne ve oluştuğu bite göre kaydedilir (@tab:hata).],
+    [Zaman damgası], [Her veri paketi ve hata kaydı 64 bit zaman damgası taşır; 50 MHz'de çözünürlük 20 ns'dir. Periyot ve paketler arası boşluk bu yolla ölçülür.],
+    [Bit diyagnostik], [Her bitin HIGH/LOW, NULL ve anlık bozulma süreleri ayrı ayrı kaydedilir; hattaki zamanlama harici bir ölçüm cihazı olmadan incelenebilir.],
+    [Sayaçlar], [Alınan ve gönderilen veri paketleri, hatalar, kaydedilemeyen olaylar ve geri okuma karşılaştırma sonuçları sayılır; arayüz uzun süre izlenebilir.],
+    [Veri paketi üretimi], [Label, SDI, Data, SSM ve Parity alanlarından paket oluşturulur; gönderim tek tek veya zamanlayıcı ile periyodik yapılır.],
+    [Hata enjeksiyonu], [Ters Parity, standarttan kısa boşluk, uyumsuz bit hızı, sınırın hemen içinde veya dışında kalan süreler ve hattın HIGH/LOW/NULL durumuna zorlanması ile bilerek hatalı sinyal üretilir.],
+    [Verici geri okuma], [Gönderilen her veri paketi hattan geri okunur ve gönderilen değerle karşılaştırılır; uyuşmazlık ve zaman aşımı ayrı bayraklarla bildirilir.],
     botrule,
   ),
-  caption: [Zamanlama ile ilgili başlıca yapılandırma yazmaçları. Pulse ve Null adları yalnız yazmaç alanlarında geçer.],
-) <tab:reg>
+  caption: [FPGA IP çekirdeğinin temel yetenekleri.],
+) <tab:yetenek>
 
-== Alıcı kanalı ve bit süresi denetimi <sec:cozucu>
+== Hata bayrakları <sec:ip-hata>
 
-Alıcı kanalında sinyal sırasıyla senkronizör, anlık bozulma filtresi, çözücü ve kayıt birimi üzerinden geçer. Senkronizör ve filtre her kenarı aynı sabit süre kadar geciktirdiğinden çözücünün ölçtüğü süreler hattaki sürelerle aynı kalır. Filtre, hattın anlık bozulmalı kaldığı toplam süreyi saat çevrimi cinsinden tutar; bu değer bitin HIGH/LOW kısmında, NULL kısmında veya paketler arası boşlukta ilgili toleransla karşılaştırılır.
-
-Çözücü her bit için tek bir sayaç tutar. Sayaç bitin HIGH/LOW kısmının ilk saat çevriminde başlar ve NULL kısmında sıfırlanmadan saymaya devam eder; bir sonraki bit başladığında sayaç doğrudan bit süresini gösterir. Çözücüye yüklenen süre sınırları yalnızca dört tanedir: HIGH/LOW süresi için `min_pulse` ve `max_pulse`, bit süresi için `min_bit` ve `max_bit` (@tab:cozucu). NULL süresi için ayrı bir sınır yoktur.
-
-#figure(
-  table(
-    columns: (auto, auto, 1fr),
-    align: (left, left, left),
-    toprule,
-    table.header([*Bitin bölümü*], [*Koşul*], [*Hata bayrağı*]),
-    midrule,
-    [HIGH/LOW sürerken], [sayaç ≥ `max_pulse`], [`PULSE_STUCK`],
-    [HIGH/LOW → NULL], [sayaç < `min_pulse`], [`PULSE_GLITCH`],
-    [NULL → sonraki bit], [sayaç < `min_bit`], [`BIT_EARLY`],
-    [NULL sürerken], [sayaç ≥ `max_bit`], [`BIT_TIMEOUT`],
-    [32. bitten sonra], [≥ 4 · `min_bit` NULL], [veri paketi tamamlanır; boşluk ölçülür],
-    botrule,
-  ),
-  caption: [Alıcı çözücüsünün süre denetimleri.],
-) <tab:cozucu>
-
-Ölçülen HIGH/LOW süresi $p$ ve NULL süresi $n$ (saat çevrimi) ile gösterilirse, bir bitin kabul koşulu şudur:
-
-$ C_"minP" <= p <= C_"maxP", quad quad C_"minB" <= p + n <= C_"maxB" $ <eq:kabul>
-
-Buradan NULL süresi için ölçülen HIGH/LOW süresine bağlı bir sınır elde edilir:
-
-$ C_"minB" - p <= n <= C_"maxB" - p $ <eq:nullsinir>
-
-HIGH/LOW süresi uzadıkça NULL için kalan pay aynı ölçüde daralır; bitin toplam süresi ise her durumda ARINC-429'un ±%2.5'lik bit süresi toleransından türetilen sınırla denetlenir. Bu yaklaşım standardın bit tanımıyla (@eq:xy) tutarlıdır: standart $X$ ve $Y$'yi sınırlar, NULL süresini ayrıca sınırlamaz. IP çekirdeğinin birim testleri, sınır değerlerinin tam değerinde kabul edildiğini ve bir saat çevrimi dışında reddedildiğini doğrulamaktadır.
-
-@fig:pn kabul bölgesini $(P, N)$ düzleminde gösterir. Mavi paralelkenar çözücünün kabul bölgesini, koyu bant ise ARINC-429 ve hat alıcı zincirinin fiziksel olarak üretebileceği $(P, N)$ çiftlerini gösterir. Kesikli dikdörtgen, NULL için sabit bir sınır kullanılsaydı oluşacak bölgedir; bu bölge fiziksel bandı kapsar, ancak köşelerinde toplam bit süresi standart dışı olan çiftleri de kabul eder. Bit süresi üzerinden yapılan denetim bu köşeleri dışarıda bırakır.
-
-#figure(
-  image("fig/f08_pulse_null_bolgesi.svg", width: 100%),
-  caption: [HIGH/LOW–NULL kabul bölgesi (50 MHz). Çözücünün kabul bölgesi @eq:kabul'den, fiziksel zarf @eq:pulse ve @eq:null'dan elde edilmiştir. Sabit NULL sınırı yalnız karşılaştırma amacıyla çizilmiştir.],
-) <fig:pn>
-
-32. bitin sonu hattan ayırt edilemez, çünkü bu bitin NULL kısmı doğrudan paketler arası boşluğa karışır. Çözücü bu bitin bitişini, 32. bitin HIGH/LOW süresi ile 31. bitin NULL süresinin toplamı olarak tahmin eder ve tahmini $[C_"minB", C_"maxB"]$ aralığına sınırlar; boşluk ölçümü bu tahmini bitişten başlar.
-
-== Hata bayrakları ve kayıt biçimleri <sec:ip-hata>
-
-Hatalar bit maskesi biçiminde kodlanır. Aynı saat çevriminde birden fazla kaynak hata verirse bayraklar birleştirilir ve hiçbir hata kaybolmaz (@tab:hata). Sekiz bayrak fiziksel hatalar için her alıcı kanalında, üç bayrak ise doğrulama hataları için yalnız verici geri okuma kanalında üretilir.
+Hatalar bit maskesi biçiminde kodlanır; aynı anda birden fazla hata oluşursa bayraklar birleştirilir ve hiçbir hata kaybolmaz. Her hata kaydı, hatanın türünü, oluştuğu bitin numarasını ve zaman damgasını içerir (@tab:hata).
 
 #figure(
   table(
@@ -461,78 +421,6 @@ Hatalar bit maskesi biçiminde kodlanır. Aynı saat çevriminde birden fazla ka
   ),
   caption: [Hata bayrakları. Bit 0–7 fiziksel hatalardır ve her alıcı kanalında, bit 8–10 doğrulama hatalarıdır ve yalnız verici geri okuma kanalında üretilir.],
 ) <tab:hata>
-
-Her hata kaydı; hatanın türünü, oluştuğu bitin numarasını (32 = paketler arası boşluk), hataya ilişkin süreyi veya veri paketini ve zaman damgasını içerir (@tab:kayit). Bit diyagnostik kaydı ise her bitin HIGH/LOW ve NULL sürelerini ve her iki kısımdaki anlık bozulma süresini saat çevrimi cinsinden taşır. Bu kayıtlar, hattaki zamanlamanın harici bir ölçüm cihazı olmadan bit bit incelenmesini sağlar.
-
-#figure(
-  table(
-    columns: (auto, auto, 1fr),
-    align: (left, right, left),
-    toprule,
-    table.header([*Kayıt*], [*Genişlik*], [*İçerik*]),
-    midrule,
-    [Veri paketi], [144 bit], [zaman damgası · veri paketi · önceki boşluğun süresi · boşluktaki anlık bozulma],
-    [Hata], [128 bit], [zaman damgası · hata bayrakları · bit numarası (32 = boşluk) · süre veya veri],
-    [Bit diyagnostik], [64 bit], [HIGH/LOW süresi · HIGH/LOW bozulması · NULL süresi · NULL bozulması (clk)],
-    botrule,
-  ),
-  caption: [Kayıt biçimleri.],
-) <tab:kayit>
-
-== Sayaçlar ve zaman damgası
-
-Her alıcı kanalı, alınan geçerli veri paketlerini (`WORD_CNT`) ve oluşan hataları (`ERR_CNT`) sayar; kayıt birimi dondurulduğunda kaydedilemeyen olaylar `DROP_CNT` ile sayılır. Verici kanalı gönderilen veri paketlerini (`TX_WORD_CNT`), verici geri okuma kanalının karşılaştırıcısı ise eşleşen ve eşleşmeyen paketleri (`CHK_OK_CNT`, `CHK_ERR_CNT`) sayar. Bu sayaçlar, kayıt belleklerinin kapasitesinden bağımsız olarak arayüzün uzun süre boyunca izlenmesini sağlar.
-
-Bütün kayıtlar aynı 64 bit zaman damgasını kullanır. Zaman damgası saat çevrimi sayar; 50 MHz'de çözünürlüğü 20 ns'dir. İki veri paketinin zaman damgaları arasındaki fark, gönderim periyodunu ve paketler arası boşluğu saat çevrimi doğruluğunda verir; geri döngü testlerinde vericinin periyodu bu yolla ölçülür (@sec:loop). Zaman damgasının alt yarısı okunduğunda üst yarısı aynı anda saklanır; böylece 64 bit değer tutarlı biçimde okunur.
-
-== Verici kanalı ve hata enjeksiyonu
-
-Verici kanalı üç seçiciyle yapılandırılır:
-
-- Veri paketi kaynağı: Label, SDI, Data, SSM alanlarından ve seçilebilir Parity türünden paket oluşturan *paket oluşturucu* ya da doğrudan yazılan 32 bit değer.
-- Gönderim tetiği: başlangıç gecikmesi, paketler arası süre ve paket sayısı ayarlanabilen *zamanlayıcı* ya da tek gönderim komutu.
-- Hattı süren blok: HIGH/LOW, NULL ve boşluk sürelerini saat çevrimi doğruluğunda üreten *gönderici* ya da hattı doğrudan HIGH, LOW, NULL veya yüksek empedans durumuna getiren *hat zorlama* işlevi.
-
-Bu seçiciler, verici kanalının bilerek hatalı sinyal üretmesini sağlar: ters Parity, standarttan kısa boşluk, alıcıyla uyumsuz bit hızı veya sınırın hemen içinde ya da dışında kalan HIGH/LOW süresi. Böylece alıcının her hata türünü doğru tespit edip etmediği sınanır (@sec:senaryo).
-
-#figure(
-  table(
-    columns: (1fr, auto),
-    align: (left, left),
-    toprule,
-    table.header([*Büyüklük*], [*Hatta (clk)*]),
-    midrule,
-    [HIGH/LOW ve NULL süreleri], [tam `PULSE_DUR` / `NULL_DUR`],
-    [Paketler arası NULL (sürekli gönderim)], [`NULL_DUR + GAP_DUR`],
-    [Paketler arası NULL (zamanlayıcı)], [`NULL_DUR + GAP_DUR + INTER_WORD_GAP`],
-    [Zamanlayıcı periyodu], [`32 × (PULSE_DUR + NULL_DUR) + GAP_DUR + INTER_WORD_GAP`],
-    botrule,
-  ),
-  caption: [Vericinin saat çevrimi doğruluğundaki zamanlaması.],
-) <tab:tx-zaman>
-
-== Verici geri okuma kanalı
-
-Verici geri okuma (TX BIT) kanalı, verici hattını kart üzerindeki ayrı bir hat alıcı ile dinleyen bir alıcı kanalıdır. Vericinin gönderdiği her veri paketi, gönderim başladığında bir sıraya alınır; geri okunan her geçerli paket sıranın başındaki paketle karşılaştırılır. Uyuşmazlık, zaman aşımı ve beklenmeyen paket durumları ayrı hata bayraklarıyla kaydedilir (@tab:hata). Böylece verici zincirinin (FPGA, hat sürücü ve hat) doğru çalıştığı, harici bir cihaz gerekmeden sürekli olarak izlenebilir.
-
-== Taşınabilirlik, kaynak kullanımı ve doğrulama
-
-IP çekirdeği VHDL-93 ve VHDL-2008 ile derlenen, üretici kütüphanesi kullanmayan bir yapıdadır. Bellekler standart çıkarım şablonuyla yazılmıştır ve AMD Vivado, Intel Quartus ve Microchip Libero için bellek türü öznitelikleri birlikte bulunur. Kanal sayısı, bellek derinlikleri ve sistem saati üretim betiğiyle (`gen_axil_spec.py`) belirlenir; HS ve LS ön ayarları seçilen saat frekansına göre aynı hesap yöntemiyle yeniden hesaplanır.
-
-#figure(
-  table(
-    columns: (1fr, auto, auto, auto, auto),
-    align: (left, right, right, right, right),
-    toprule,
-    table.header([*Yapılandırma*], [*LUT*], [*FF*], [*BRAM36*], [*LUTRAM*]),
-    midrule,
-    [1 RX + TX + TX BIT, varsayılan derinlikler], [3319], [3146], [10], [66],
-    botrule,
-  ),
-  caption: [Kaynak kullanımı (AMD Vivado 2025.2, xc7a100t-1, yerleşim sonrası). 50 MHz hedefinde zamanlama kısıtları sağlanır.],
-) <tab:kaynak>
-
-IP çekirdeğinin işlevsel doğruluğu 20 VHDL birim/entegrasyon testi, AXI4-Lite arayüz testi, sentezlenmiş devre üzerinde verici → alıcı geri döngü testi ve 13 biçimsel (formal) ispat ile doğrulanmıştır. Biçimsel ispatlar; paket oluşturucunun bütün girişler için doğruluğunu, kayıt biriminin dondurma ve reset sırasında belleğe yazmamasını ve hata bayraklarını kaybetmemesini, vericinin geçersiz `11` hat durumunu hiçbir koşulda üretmemesini kapsar.
 
 // ================================================================== 4 UYGULAMA
 = #app-full <sec:app>
@@ -927,6 +815,46 @@ Burada $S$ sınırı oluşturan süredir ($P$, $B$ veya $N$). MIN sınırında $
 
 LS 12.5 kbps için en kısa/en uzun HIGH/LOW süresi 980/2915, en kısa/en uzun bit süresi 3704/4306 clk; türetilmiş en kısa/en uzun NULL süresi 1067/3222 clk'tir.
 
+=== Çözücünün bit süresi denetimi <sec:cozucu>
+
+IP çekirdeğinin alıcı çözücüsü, yukarıda hesaplanan sınırları aşağıdaki biçimde uygular. Çözücü her bit için tek bir sayaç tutar. Sayaç bitin HIGH/LOW kısmının ilk saat çevriminde başlar ve NULL kısmında sıfırlanmadan saymaya devam eder; bir sonraki bit başladığında sayaç doğrudan bit süresini gösterir. Çözücüye yüklenen süre sınırları yalnızca dört tanedir: HIGH/LOW süresi için `min_pulse` ve `max_pulse`, bit süresi için `min_bit` ve `max_bit` (@tab:cozucu). NULL süresi için ayrı bir sınır yoktur.
+
+#figure(
+  table(
+    columns: (auto, auto, 1fr),
+    align: (left, left, left),
+    toprule,
+    table.header([*Bitin bölümü*], [*Koşul*], [*Hata bayrağı*]),
+    midrule,
+    [HIGH/LOW sürerken], [sayaç ≥ `max_pulse`], [`PULSE_STUCK`],
+    [HIGH/LOW → NULL], [sayaç < `min_pulse`], [`PULSE_GLITCH`],
+    [NULL → sonraki bit], [sayaç < `min_bit`], [`BIT_EARLY`],
+    [NULL sürerken], [sayaç ≥ `max_bit`], [`BIT_TIMEOUT`],
+    [32. bitten sonra], [≥ 4 · `min_bit` NULL], [veri paketi tamamlanır; boşluk ölçülür],
+    botrule,
+  ),
+  caption: [Alıcı çözücüsünün süre denetimleri.],
+) <tab:cozucu>
+
+Ölçülen HIGH/LOW süresi $p$ ve NULL süresi $n$ (saat çevrimi) ile gösterilirse, bir bitin kabul koşulu şudur:
+
+$ C_"minP" <= p <= C_"maxP", quad quad C_"minB" <= p + n <= C_"maxB" $ <eq:kabul>
+
+Buradan NULL süresi için ölçülen HIGH/LOW süresine bağlı bir sınır elde edilir:
+
+$ C_"minB" - p <= n <= C_"maxB" - p $ <eq:nullsinir>
+
+HIGH/LOW süresi uzadıkça NULL için kalan pay aynı ölçüde daralır; bitin toplam süresi ise her durumda ARINC-429'un ±%2.5'lik bit süresi toleransından türetilen sınırla denetlenir. Bu yaklaşım standardın bit tanımıyla (@eq:xy) tutarlıdır: standart $X$ ve $Y$'yi sınırlar, NULL süresini ayrıca sınırlamaz. IP çekirdeğinin birim testleri, sınır değerlerinin tam değerinde kabul edildiğini ve bir saat çevrimi dışında reddedildiğini doğrulamaktadır.
+
+@fig:pn kabul bölgesini $(P, N)$ düzleminde gösterir. Mavi paralelkenar çözücünün kabul bölgesini, koyu bant ise ARINC-429 ve hat alıcı zincirinin fiziksel olarak üretebileceği $(P, N)$ çiftlerini gösterir. Kesikli dikdörtgen, NULL için sabit bir sınır kullanılsaydı oluşacak bölgedir; bu bölge fiziksel bandı kapsar, ancak köşelerinde toplam bit süresi standart dışı olan çiftleri de kabul eder. Bit süresi üzerinden yapılan denetim bu köşeleri dışarıda bırakır.
+
+#figure(
+  image("fig/f08_pulse_null_bolgesi.svg", width: 100%),
+  caption: [HIGH/LOW–NULL kabul bölgesi (50 MHz). Çözücünün kabul bölgesi @eq:kabul'den, fiziksel zarf @eq:pulse ve @eq:null'dan elde edilmiştir. Sabit NULL sınırı yalnız karşılaştırma amacıyla çizilmiştir.],
+) <fig:pn>
+
+32. bitin sonu hattan ayırt edilemez, çünkü bu bitin NULL kısmı doğrudan paketler arası boşluğa karışır. Çözücü bu bitin bitişini, 32. bitin HIGH/LOW süresi ile 31. bitin NULL süresinin toplamı olarak tahmin eder ve tahmini $[C_"minB", C_"maxB"]$ aralığına sınırlar; boşluk ölçümü bu tahmini bitişten başlar.
+
 === Türetilen sınırlar <sec:turetilen>
 
 Paketler arası boşluk eşiği ve anlık bozulma toleransları yukarıdaki değerlerden türetilir (@tab:turetilen). Bozulma filtresi oranı (0.25) ve tolerans oranları (0.10) tasarım tercihidir ve uygulamada değiştirilebilir.
@@ -1159,7 +1087,7 @@ Otonom modda seçilen testler, IP çekirdeğinin yanında bulunan bir komut sır
 
 Platformun hatayı yalnızca tespit etmekle kalmayıp kaynağını da belirleyebilmesi, birkaç bilginin birlikte kullanılmasına dayanır:
 
-- Hata bayrağı ve bit numarası: Hatanın türü ve veri paketinin hangi bitinde oluştuğu (@tab:hata, @tab:kayit).
+- Hata bayrağı ve bit numarası: Hatanın türü ve veri paketinin hangi bitinde oluştuğu (@tab:hata).
 - Zaman damgası: Hatanın ne zaman oluştuğu ve önceki olaylarla ilişkisi; 50 MHz'de 20 ns çözünürlük.
 - Bit diyagnostik: Hatalı bitin ve komşu bitlerin HIGH/LOW, NULL ve anlık bozulma süreleri.
 - Kanal ve yol ayrımı: Hangi alıcı kanalında oluştuğu; referans cihazla verici ve alıcı yollarının ayrı ayrı sınanması; verici geri okuma kanalının sonucu.
