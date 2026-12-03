@@ -446,3 +446,49 @@ def test_new_professional_test_tab_and_outdated_ui(tmp_path):
 
 
 
+
+
+def test_line_capture_tab_and_waveform_smoke():
+    """RX hat yakalama sekmesi: SimClient PCS'si ile yakala, waveform'u tüm modlarda çiz."""
+    import time
+    app = _app()
+    win = MainWindow(client=SimClient(num_rx=2))
+    _wait(app, win)
+    tab = win.linecap_tab
+    win.tabs.setCurrentWidget(tab)
+    end = time.monotonic() + 5                      # PCS keşfi arka planda
+    while tab.cb_pcs.currentData() is None and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.01)
+    assert tab.cb_pcs.currentData() is not None
+    for w in tab.chan_checks.values():
+        w.setChecked(True)
+    tab.start()
+    end = time.monotonic() + 1.5
+    worst = 0.0
+    while time.monotonic() < end:
+        a = time.perf_counter()
+        app.processEvents()
+        worst = max(worst, time.perf_counter() - a)
+        time.sleep(0.01)
+    assert tab.running and len(tab.cap.t) > 20
+    assert worst < 0.5                              # arayüz okuma sırasında donmamalı
+    tab.open_wave()
+    wave = tab.wave
+    view = wave.view
+    for mode in ("Birleşik", "Ayrı", "İkisi"):
+        for c in range(tab.cap.k):
+            view.modes[c] = mode
+        view.fit()
+        img = wave.grab()
+        assert not img.isNull()
+    assert view.describe(tab.cap.t[len(tab.cap.t) // 2])
+    tab.stop()
+    end = time.monotonic() + 3
+    while tab.running and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.01)
+    assert not tab.running
+    wave.close()
+    win._closing = True
+    win.close()

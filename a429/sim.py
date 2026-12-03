@@ -102,6 +102,11 @@ class SimClient:
             self._apply_rx_preset(ch, 0)
         self._now = max((c.now for c in self._channels.values()), default=1_000_000)
         self._latched_msb = self._now >> 32
+        # RX hat yakalama için simüle cmd_seq (PCS): ARINC trafiği üretir, UART hızıyla okunur
+        from .linecap_sim import SimPcs
+        self.pcs = SimPcs(base=0x41000000, clk_hz=50e6, uart_baud=921600, rtt_s=0.002,
+                          traffic_kw={"burst": (1, 6), "idle_us": (20_000, 120_000),
+                                      "bit_rate": [100_000, 12_500, 100_000, 12_500]})
 
     # ---- mantıksal alan erişimi (gruplanmış register'larda alan, eski haritada register)
     def _get(self, name: str) -> int:
@@ -158,7 +163,49 @@ class SimClient:
             return (int(addr) - int(self.ip["base"])) & 0xFFFFFFFF
         return int(offset)
 
+    # ---- hbauto periyodik tarama taklidi: başka her erişim taramayı durdurur
+    periodic_active = False
+    _periodic_th = None
+
+    def periodic_start(self, addrs, period, on_sample=None, offsets=False):
+        import threading
+        import time as _t
+        self.periodic_stop()
+        base = int(self.ip["base"])
+        items = [(base + int(a)) if offsets else int(a) for a in addrs]
+        interval = max(0.001, int(period) / self.pcs.clk)
+        stop = threading.Event()
+
+        def loop():
+            while not stop.is_set() and self.periodic_active:
+                for a in items:
+                    v = self.pcs.read(a) if self.pcs.owns(a) else self._read_plain(a - base)
+                    if on_sample:
+                        on_sample(a, v)
+                stop.wait(interval)
+        self.periodic_active = True
+        self._periodic_stop_ev = stop
+        self._periodic_th = threading.Thread(target=loop, daemon=True)
+        self._periodic_th.start()
+        _t.sleep(0)
+
+    def periodic_stop(self):
+        if self._periodic_th is not None:
+            self.periodic_active = False
+            self._periodic_stop_ev.set()
+            self._periodic_th = None
+
+    def _touch(self):
+        if self.periodic_active:
+            self.periodic_stop()
+
+    def _read_plain(self, off):
+        return self._regs.get(off, 0)
+
     def read(self, offset=0, addr=None, quiet=False) -> int:
+        self._touch()
+        if addr is not None and self.pcs.owns(int(addr)):
+            return self.pcs.read(int(addr))
         off = self._to_off(offset, addr)
         name = self._name_by_off.get(off, "")
         if name == "TS_LSB":
@@ -213,6 +260,10 @@ class SimClient:
         return self._regs.get(off, 0) & 0xFFFFFFFF
 
     def write(self, offset=0, value=0, addr=None, quiet=False):
+        self._touch()
+        if addr is not None and self.pcs.owns(int(addr)):
+            self.pcs.write(int(addr), int(value))
+            return
         off = self._to_off(offset, addr)
         v = int(value) & 0xFFFFFFFF
         name = self._name_by_off.get(off, "")
@@ -310,6 +361,14 @@ class SimClient:
                 self.write(st[1], st[2], quiet=quiet)
                 out.append(None)
         return out
+
+    def read_burst(self, offset=0, count=1, inc=True, addr=None, quiet=True):
+        a = int(addr) if addr is not None else int(self.ip["base"]) + int(offset)
+        return [self.read(addr=(a + 4 * i) if inc else a, quiet=quiet) for i in range(int(count))]
+
+    def address_map(self):
+        return [{"name": self.ip.get("name", "A429"), "kind": "ip", "base": int(self.ip["base"]),
+                 "window": 0x10000, "parent": ""}, self.pcs.map_entry("PCS_SIM")]
 
     def read_until(self, offset, mask, value, max_reads=256, addr=None, quiet=True):
         out = []

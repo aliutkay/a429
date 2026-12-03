@@ -49,6 +49,7 @@ okumaları inceleme) çalışır.
 | **Kontrol** | Okunacak RX verileri (Word / Error / Bit Diagnostic: Tümü / Son N / Okunmasın), okuma ve yazma dosyası ayarları, IP/kanal harita durumu; sağda **RX İşlemleri** (**RX Config gönder**, **RX verilerini oku**, **Config + oku**), **TX İşlemleri** (**TX Config gönder**, **TX Canlı Kontrol…**), **IP Kontrol** (**IP reset**, **Durdur**), ilerleme çubuğu ve **İşlem Logu**. |
 | **RX Okunan Veriler** | Word Listesi, Word Dalga Formu, Bit Diagnostic, Error Listesi, İstatistik ve tutarlılık kontrolleri. PASS/FAIL hücre renklendirmesi (neden için üzerine gelin veya sağ tıklayın). Word satırına çift tık → dalga formu. |
 | **Test** | **Loopback Testi** (TX → RX), **Dış Doğrulama Modu (Ballard BusBox / OmniBusBox)** ve **Otonom Periyodik Test (AXIL Studio PCS)** (aşağıda **Test menüsü**). |
+| **RX Hat Yakalama** | AXIL Studio `cmd_seq` (PCS) bloğunu FPGA tarafı tampon olarak kullanıp seçili kanalların (en fazla 4) RX **HIGH / LOW** hatlarını TIMER zaman damgasıyla kaydeder; ayrı **Waveform** panelinde canlı izlenir (aşağıda **RX Hat Yakalama**). |
 | **TX Gönderilen Veriler** | TX Canlı Kontrol gönderim geçmişi (filtreleme, CSV dışa aktarma, projeyle kayıt) ve **TX Built-In Test (TX BIT · Wraparound Checker)** canlı sayaçları (`TX_WORD_CNT`, `TB_WORD_CNT`, `CHK_OK_CNT`, `CHK_ERR_CNT`, FIFO), Checker kontrolü ve tek tıkla `TB_` okuması. |
 
 Üst başlık çubuğundan hedef kanal (`RX0`…`RXn`, `TX BIT`) seçilir.
@@ -117,6 +118,33 @@ yoksa Icarus) bağlar; TX RTL içinde RX0'a ve TX BIT'e loopback bağlıdır, Te
 (`tests/test_selftest.py` aynı testleri RTL'de çalıştırır ve A/B ters / ters alıcı / kopuk hat tanılarını doğrular).
 Simülatörle iletişim Linux / macOS'ta isimli FIFO, Windows'ta simülatörün stdin / stdout'u üzerinden yapılır.
 `--sim` (dahili simülatör) ARINC hattını modellemediği için Test menüsü orada kapalıdır.
+
+## RX Hat Yakalama
+
+`cmd_seq` donanımı değişmez: sekme PCS'ye küçük bir yakalama programı yükler (`a429/linecap.py`, ≤ 96 komut).
+Program seçili kanalların `STATUS` register'ını sürekli okur ve `LINE_HIGH` / `LINE_LOW` değiştiğinde D-mem'e
+(256 kelime = 512 adet 16-bit kayıt) halka tampon olarak bir kayıt yazar; `R4` toplam kayıt sayacıdır.
+
+- **Kayıt biçimi:** kenar kaydı `0 | hat bitleri (2K) | Δzaman (15−2K bit)`; her 32 kaydın başında ve Δ taşınca
+  3 yarımlık tam **zaman işareti** (`0x8000|hatlar`, `TIMER[15:0]`, `TIMER[31:16]`). K = kanal sayısı; zaman nicemi
+  1 kanalda 1 tick, K kanalda 4^(K−1) tick (50 MHz'de 20 / 80 / 320 / 1280 ns).
+- **Kayıp tespiti:** PC `R4`'ü okur; halkanın yazılıp geçtiği kayıtlar geçersiz sayılır ve okuma bir sonraki zaman
+  işaretinden sürer. Kaybolan kayıt sayısı ve aralığın başı / sonu kesin bilinir; waveform'da **turuncu taralı
+  "okunamadı"** olarak çizilir, tabloda ve CSV'de ayrı satırdır.
+- **UART uyarlamalı okuma:** okuyucu yazma hızını, gidiş-dönüş süresini ve kelime başına süreyi ölçer; geride kalırsa
+  güvenli en yeni pencereye atlar. Hat boşken AXIL Studio **hbauto periyodik tarama** (`periodic_start`) ile yalnızca
+  `R4` ve `TIMER` izlenir, UART boşta beklemez. ARINC kelimesi gelirken kenarlar PCS'de birikir, boşlukta boşaltılır.
+- **32-bit TIMER sarması:** TIMER 0'dan devam eder; PC geçen süreyle sarmaları sayar ve kaydı kesintisiz (64-bit)
+  zamana bağlar. Waveform ekseni göreli zaman ya da ham TIMER (`+n×2³²`) gösterebilir.
+- **Waveform paneli:** simülasyon dalga formu görünümü; kanal başına **Birleşik** (HIGH/LOW/NULL tek iz),
+  **Ayrı** (HIGH, LOW ayrı izler) veya **İkisi**; çözülen ARINC kelimeleri (etiket sekizlik, parite), A / B imleçleri
+  (Δ süre, Hz, tick), yakınlaştırma / kaydırma, canlı takip ve CSV dışa aktarma.
+- **Ölçülen gecikme (cmd_seq RTL, bus gecikmesi 3 çevrim):** bir hat değişimi en geç 26 (1 kanal) … 183 (4 kanal)
+  çevrimde yakalanır. Birden çok kanalda, birbirine bu süreden yakın farklı kanal kenarları tek kayıtta birleşebilir.
+
+Kart olmadan: `--sim` dahili simülatörü ARINC trafiği üreten bir PCS içerir (`a429/linecap_sim.py`).
+`tests/test_linecap_rtl.py` programı Icarus ile gerçek `cmd_seq` RTL'inde koşturur (`AXIL_STUDIO_DIR`
+ya da `../axil-studio`).
 
 ## Register Haritası (`arinc429_ip`, IP 2.1.0)
 

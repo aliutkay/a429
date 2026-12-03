@@ -32,6 +32,7 @@ from .dialogs import (
     IcProfileDialog, IpHealthDialog, TxDriverDialog, TxFpgaDialog,
 )
 from .figpanel import ChartWindow
+from .linecap_tab import LineCapTab
 from .read_tab import ReadTab
 from .tx_sent_tab import TxSentTab
 from .test_tab import TestTab
@@ -191,11 +192,14 @@ class MainWindow(QWidget):
         self.read_tab = ReadTab(self)
         self.tx_sent_tab = TxSentTab(self)
         self.test_tab = TestTab(self)
+        self.linecap_tab = LineCapTab(self)
         self.tabs.addTab(self.config_tab, "Config")
         self.tabs.addTab(self.control_tab, "Kontrol")
         self.tabs.addTab(self.read_tab, "RX Okunan Veriler")
         self.tabs.addTab(self.tx_sent_tab, "TX Gönderilen Veriler")
         self.tabs.addTab(self.test_tab, "Test")
+        self.tabs.addTab(self.linecap_tab, "RX Hat Yakalama")
+        self.tabs.currentChanged.connect(self._on_tab_changed)
 
         # Kontrol sekmesindeki bileşenlere kısa referanslar
         self.btn_send_rx = self.control_tab.btn_send_rx
@@ -233,8 +237,15 @@ class MainWindow(QWidget):
     def current_channel(self) -> str:
         return self.cb_channel.currentData() or "RX0"
 
+    def _on_tab_changed(self, _i):
+        if self.tabs.currentWidget() is self.linecap_tab and self.connected and not self.linecap_tab.running \
+                and not self.linecap_tab._pcs_list:
+            self.linecap_tab.refresh_pcs()
+
     def _populate_channels(self):
         self.test_tab.populate_channels(self.rm)
+        if hasattr(self, "linecap_tab") and not self.linecap_tab.running:
+            self.linecap_tab.populate_channels()
         cur = self.current_channel()
         self.cb_channel.blockSignals(True)
         self.cb_channel.clear()
@@ -1662,6 +1673,9 @@ class MainWindow(QWidget):
                 return
         self._stop_flag.set()
         self.test_tab.stop_pcs_poll()
+        self.linecap_tab.shutdown()
+        if self.linecap_tab.wave is not None:
+            self.linecap_tab.wave.close()
         self.control_tab.close_floating()
         if self.client is not None:
             self.client.on_event = lambda _: None
