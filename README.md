@@ -16,7 +16,7 @@ okumaları inceleme) çalışır.
    ```
 2. **IP kütüphanesi (önerilen):** AXIL Studio → **IP Library** → *Kütüphaneler* → bu reponun kökündeki
    `arinc429.axlib.json` dosyasını açın. Kütüphanede `ARINC429` IP'si (sürüm `2.2.0`, 100 register,
-   *IP arayüzü* `arinc429`, Wrapper için tam `regspec`) bulunur; *Projeye al* / *Adres haritasına ekle* ile
+   *IP arayüzü* `arinc429`, HDL Generator için tam `regspec` ve `sources` ile vhdl/rtl dosyaları) bulunur; *Projeye al* / *Adres haritasına ekle* ile
    projeye yerleştirin. Kütüphane `axil-interface.json` ile aynı klasörde olduğundan Debug Bridge arayüzü
    ek ayar olmadan bulur.
    - Alternatif: Debug Bridge → *Debug* menüsü → *IP arayüzü klasörleri…* bölümüne bu reponun klasörünü

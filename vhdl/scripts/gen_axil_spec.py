@@ -12,8 +12,8 @@ değerleri --clk-hz'den a429/presets.py ile hesaplanır. Derinlik veya BITDIAG d
 genişlikleri (RADDR / CAPS_MEM) de değiştiği için AXIL slave (--axil-studio) yeniden üretilmelidir.
 
 AXIL Studio yolu verilmezse yalnızca arinc429_axil.regspec.json, arinc429.axproj.json ve
-IP kütüphanesi arinc429.axlib.json (depo kökü, --library) dosyalarını üretir; bu dosyalar doğrudan AXIL Studio'da açılıp Slave Interface Wrapper ile
-AXI4-Lite slave (arinc429_axil.v / arinc429_axil_pk.v / testbench) üretilebilir.
+IP kütüphanesi arinc429.axlib.json (depo kökü, --library) dosyalarını üretir; bu dosyalar doğrudan AXIL Studio'da açılıp HDL Generator ile
+AXI4-Lite slave (arinc429_axil.v / arinc429_axil_pk.v) ve vhdl/rtl kaynakları tek export klasörüne alınabilir.
 """
 from __future__ import annotations
 
@@ -31,9 +31,44 @@ from a429 import presets  # noqa: E402
 
 build_regspec = ipmap.build_regspec
 
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+# IP'nin değişmeyen HDL'i, derleme sırasıyla (depo köküne göre; vhdl/scripts/run_tests.sh ile aynı).
+# AXIL Studio IP kaydında "sources" olarak durur; HDL Generator export'u bunları ip/<IP>/ altına kopyalar.
+RTL_SOURCES = [
+    "vhdl/rtl/a429_pkg.vhd",
+    "vhdl/rtl/a429_presets_pkg.vhd",
+    "vhdl/rtl/a429_rst_sync.vhd",
+    "vhdl/rtl/a429_timestamp.vhd",
+    "vhdl/rtl/a429_sdp_ram.vhd",
+    "vhdl/rtl/a429_cdc_sync.vhd",
+    "vhdl/rtl/a429_glitch_filter.vhd",
+    "vhdl/rtl/a429_rx_decoder.vhd",
+    "vhdl/rtl/a429_rx_core.vhd",
+    "vhdl/rtl/a429_rx_cfg_sel.vhd",
+    "vhdl/rtl/a429_rx_logger.vhd",
+    "vhdl/rtl/a429_word_checker.vhd",
+    "vhdl/rtl/a429_rx_channel.vhd",
+    "vhdl/rtl/a429_tx_cfg_sel.vhd",
+    "vhdl/rtl/a429_tx_word_builder.vhd",
+    "vhdl/rtl/a429_tx_scheduler.vhd",
+    "vhdl/rtl/a429_tx_transmitter.vhd",
+    "vhdl/rtl/a429_tx_core.vhd",
+    "vhdl/rtl/a429_tx_word_evt.vhd",
+    "vhdl/rtl/a429_tx_channel.vhd",
+    "vhdl/rtl/arinc429_core.vhd",
+    "vhdl/rtl/arinc429_ip.vhd",
+]
 
 
-def build_axproj(spec: dict, ip_name: str = "ARINC429", base: int = 0x40000000) -> dict:
+def rtl_sources(holder_dir: str) -> list[str]:
+    """RTL_SOURCES, `holder_dir` klasöründeki bir dosyaya (proje / kütüphane) göre göreli yollar."""
+    return [os.path.relpath(os.path.join(REPO, f), os.path.abspath(holder_dir)).replace(os.sep, "/")
+            for f in RTL_SOURCES]
+
+
+
+def build_axproj(spec: dict, ip_name: str = "ARINC429", base: int = 0x40000000, outdir: str = "vhdl/axil") -> dict:
     ip_regs = ipmap.to_ip_registers(spec)
     return {
         "format": "axil-uart-project",
@@ -46,6 +81,7 @@ def build_axproj(spec: dict, ip_name: str = "ARINC429", base: int = 0x40000000) 
                 "version": spec["ip_version"],
                 "panel": "arinc429",
                 "regspec": spec,
+                "sources": rtl_sources(outdir),
                 "registers": ip_regs,
             }
         ],
@@ -61,11 +97,12 @@ def build_axproj(spec: dict, ip_name: str = "ARINC429", base: int = 0x40000000) 
     }
 
 
-def build_axlib(proj: dict, updated: str = "") -> dict:
+def build_axlib(proj: dict, updated: str = "", lib_dir: str = REPO) -> dict:
     """AXIL Studio IP kütüphanesi (.axlib.json, format "axil-ip-library" v1).
 
     axil_studio/core/library.py LibEntry biçimi: "ip" adressiz IPBlock (register haritası,
-    sürüm, IP arayüzü kimliği "panel"), "regspec" ayrı anahtarda (Wrapper HDL'i yeniden üretebilsin).
+    sürüm, IP arayüzü kimliği "panel", "sources" IP'nin vhdl/rtl dosyaları), "regspec" ayrı anahtarda
+    (HDL Generator slave HDL'ini yeniden üretebilsin).
     Kütüphane depo kökünde axil-interface.json (id "arinc429") ile aynı klasörde durursa
     Debug Bridge ARINC 429 arayüzünü ek ayar olmadan bulur.
     """
@@ -74,6 +111,7 @@ def build_axlib(proj: dict, updated: str = "") -> dict:
     entries = []
     for ip in proj["ips"]:
         ipd = {k: ip[k] for k in ("name", "desc", "version", "panel") if ip.get(k)}
+        ipd["sources"] = rtl_sources(lib_dir)
         ipd["registers"] = ip["registers"]
         entry = {"ip": ipd, "updated": updated or datetime.date.today().isoformat()}
         if ip.get("regspec"):
@@ -485,14 +523,14 @@ def main():
         json.dump(spec, fh, indent=2, ensure_ascii=True)
     print(f"Wrote {spec_path} ({len(spec['registers'])} registers)")
 
-    proj = build_axproj(spec, base=a.base)
+    proj = build_axproj(spec, base=a.base, outdir=a.outdir)
     proj_path = os.path.join(a.outdir, "arinc429.axproj.json")
     with open(proj_path, "w", encoding="utf-8") as fh:
         json.dump(proj, fh, indent=2, ensure_ascii=False)
     print(f"Wrote {proj_path}")
 
     if a.library:
-        lib = build_axlib(proj)
+        lib = build_axlib(proj, lib_dir=os.path.dirname(os.path.abspath(a.library)))
         if os.path.exists(a.library):
             # Register haritası değişmediyse tarih korunur (gereksiz diff olmasın)
             try:

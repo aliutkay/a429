@@ -2146,6 +2146,30 @@
           }
         ]
       },
+      "sources": [
+        "../rtl/a429_pkg.vhd",
+        "../rtl/a429_presets_pkg.vhd",
+        "../rtl/a429_rst_sync.vhd",
+        "../rtl/a429_timestamp.vhd",
+        "../rtl/a429_sdp_ram.vhd",
+        "../rtl/a429_cdc_sync.vhd",
+        "../rtl/a429_glitch_filter.vhd",
+        "../rtl/a429_rx_decoder.vhd",
+        "../rtl/a429_rx_core.vhd",
+        "../rtl/a429_rx_cfg_sel.vhd",
+        "../rtl/a429_rx_logger.vhd",
+        "../rtl/a429_word_checker.vhd",
+        "../rtl/a429_rx_channel.vhd",
+        "../rtl/a429_tx_cfg_sel.vhd",
+        "../rtl/a429_tx_word_builder.vhd",
+        "../rtl/a429_tx_scheduler.vhd",
+        "../rtl/a429_tx_transmitter.vhd",
+        "../rtl/a429_tx_core.vhd",
+        "../rtl/a429_tx_word_evt.vhd",
+        "../rtl/a429_tx_channel.vhd",
+        "../rtl/arinc429_core.vhd",
+        "../rtl/arinc429_ip.vhd"
+      ],
       "registers": [
         {
           "name": "IP_ID",
