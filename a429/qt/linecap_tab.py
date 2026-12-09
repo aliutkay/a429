@@ -174,7 +174,7 @@ class LineCapTab(QWidget):
     def _update_controls(self):
         run = self.running
         con = self.mw.connected
-        self.btn_start.setEnabled(con and not run and bool(self.selected_channels()) and self.cb_pcs.count() > 0)
+        self.btn_start.setEnabled(con and not run and not self.mw.busy and bool(self.selected_channels()) and self.cb_pcs.count() > 0)
         self.btn_stop.setEnabled(run)
         self.btn_clear.setEnabled(not run)
         self.btn_asm.setEnabled(self.prog is not None)
@@ -207,8 +207,8 @@ class LineCapTab(QWidget):
 
     # ================================================================ yakalama
     def start(self):
-        if self.running:
-            return
+        if self.running or self.mw.busy:
+            return          # başka bir iş karta erişirken yakalama başlamaz (periyodik taramayı keser)
         chans = self.selected_channels()
         pcs_base = self.cb_pcs.currentData()
         if not chans or pcs_base is None:
@@ -276,7 +276,7 @@ class LineCapTab(QWidget):
         self._t_started = time.monotonic()
         self.thread = threading.Thread(target=worker, name="a429-linecap", daemon=True)
         self.thread.start()
-        self._update_controls()
+        self.mw._update_controls()          # pencerenin kartla ilgili düğmeleri yakalama boyunca kapalı
         if self.wave is None or not self.wave.isVisible():
             self.open_wave()
 
@@ -306,7 +306,7 @@ class LineCapTab(QWidget):
             self.st["err"].setText(msg)
         else:
             self.mw._log_sig.emit(f"[Hat yakalama] Durduruldu: {len(self.cap.t)} geçiş, {self.cap.lost} kayıp kayıt.")
-        self._update_controls()
+        self.mw._update_controls()
         self._refresh(force=True)
 
     def shutdown(self, wait_s: float = 2.0):

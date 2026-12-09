@@ -492,3 +492,38 @@ def test_line_capture_tab_and_waveform_smoke():
     wave.close()
     win._closing = True
     win.close()
+
+
+def test_capture_keeps_the_window_off_the_link():
+    """RX hat yakalama sürerken pencerenin kartla ilgili işleri çalışmaz; kilit zorla bırakılırsa
+    yakalama durdurulur."""
+    import threading
+    app = _app()
+    sim = SimClient(num_rx=2, has_tx=True, has_txbit=True)
+    win = MainWindow(client=sim)
+    _wait(app, win)
+    assert win.btn_read_rx.isEnabled()
+    gate = threading.Event()
+    win.linecap_tab.thread = threading.Thread(target=gate.wait, daemon=True)   # yakalama "sürüyor"
+    win.linecap_tab.thread.start()
+    stopped = []
+    win.linecap_tab.stop = lambda: stopped.append(True)
+    try:
+        win._update_controls()
+        assert win.capturing and not win.btn_read_rx.isEnabled() and not win.btn_send_rx.isEnabled()
+        before = win.bus.pending
+        win.do_refresh_status()
+        assert win.bus.pending == before and not win._run_job("x", lambda: None)
+        win._on_studio_event({"event": "locks_lost", "locks": [1], "reason": "forced"})
+        assert stopped
+    finally:
+        gate.set()
+        win.linecap_tab.thread.join(1)
+        win.linecap_tab.thread = None
+    win._update_controls()
+    assert win.btn_read_rx.isEnabled()
+    win._closing = True
+    win.close()
+    win.bus.shutdown()
+    win.telem_bus.shutdown()
+    app.processEvents()

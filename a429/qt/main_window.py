@@ -267,7 +267,7 @@ class MainWindow(QWidget):
         self.recalc()
         self._update_controls()
         self._schedule_studio_settings()
-        if self.connected and not self.busy:
+        if self._link_free(quiet=True):
             self.do_refresh_status()
 
     def _on_studio_event(self, ev: dict):
@@ -306,8 +306,19 @@ class MainWindow(QWidget):
         elif kind == "guard_warning":
             self.log(f"UYARI: {ev.get('message', 'Başka bir arayüzün koruduğu registerlara yazıldı')}")
         elif kind == "locks_lost":
-            self._pcs_guard = None
-            self.log("Kart bağlantısı koptu: AXIL Studio kilitleri kalktı.")
+            forced = ev.get("reason") == "forced"
+            ids = set(ev.get("locks") or [])
+            if isinstance(self._pcs_guard, LK.Held) and (not ids or self._pcs_guard.id in ids):
+                self._pcs_guard = None
+            if not forced:
+                self.log("Kart bağlantısı koptu: AXIL Studio kilitleri kalktı.")
+            elif self.capturing:
+                # Hattı kullanıcı Debug Bridge'den geri aldı: yakalama hattı paylaşarak sürmez (her başka
+                # erişim periyodik taramayı keser, kayıp kayıt oluşur); düzgünce durdurulur.
+                self.log("UYARI: Hat kilidi AXIL Studio'da zorla bırakıldı — hat yakalama durduruluyor.")
+                self.linecap_tab.stop()
+            else:
+                self.log("UYARI: Bir kilit AXIL Studio'da zorla bırakıldı; süren iş artık korumasız.")
         elif kind == "ip_removed":
             QMessageBox.warning(self, APP, f"{self.rm.name} artık adres haritasında değil.")
             self._closing = True
@@ -343,7 +354,7 @@ class MainWindow(QWidget):
 
     def _update_controls(self):
         ch = self.current_channel()
-        conn = self.connected and not self.busy
+        conn = self._link_free(quiet=True)
         rx_cfg_miss = self.rm.missing_for_rx_config(ch) if self.rm.is_loaded() else ["çevrimdışı"]
         rx_rd_miss = self.rm.missing_for_rx_read(ch) if self.rm.is_loaded() else ["çevrimdışı"]
         tx_cfg_miss = self.rm.missing_for_tx_config() if self.rm.is_loaded() else ["çevrimdışı"]
@@ -410,6 +421,8 @@ class MainWindow(QWidget):
         else:
             tip = ""
         self.test_tab.set_controls(not tip, self.busy, tip)
+        if hasattr(self, "linecap_tab"):
+            self.linecap_tab._update_controls()
 
     def _show_in_bridge(self):
         if self.client:
@@ -603,8 +616,26 @@ class MainWindow(QWidget):
         except OSError as e:
             self.log(f"Yazma logu yazılamadı: {e}")
 
+    @property
+    def capturing(self) -> bool:
+        """RX hat yakalama sürüyor: hattın tamamı ona ayrıldı (link kilidi, FPGA periyodik taraması)."""
+        tab = getattr(self, "linecap_tab", None)
+        return bool(tab is not None and tab.running)
+
+    def _link_free(self, quiet: bool = False, busy_ok: bool = False) -> bool:
+        """Bu pencere karta erişebilir mi: bağlı, başka bir iş sürmüyor (busy_ok: sürse de olur) ve hat
+        yakalama sürmüyor. Yakalama sırasında her erişim halka okumasından bant genişliği çalar ve FPGA'nın
+        periyodik taramasını durdurur; bu yüzden yakalama bitene kadar kartla ilgili işler yapılmaz."""
+        if not self.connected or (self.busy and not busy_ok):
+            return False
+        if self.capturing:
+            if not quiet:
+                self.set_status("Hat yakalama sürüyor: hat yakalamaya ayrıldı — önce yakalamayı durdurun.")
+            return False
+        return True
+
     def _run_job(self, title: str, fn, on_ok=None, on_done=None, show_progress: bool = False) -> bool:
-        if self.busy or not self.connected:
+        if not self._link_free():
             return False
         self._stop_flag.clear()
         self.busy = True
@@ -712,7 +743,7 @@ class MainWindow(QWidget):
         self._run_job(f"{channel_label(ch)} RX verileri okunuyor", job, on_ok=done, show_progress=True)
 
     def do_refresh_status(self):
-        if not self.connected or self.busy:
+        if not self._link_free():
             return
         ch = self.current_channel()
         rm = self.rm
@@ -747,7 +778,7 @@ class MainWindow(QWidget):
         self.do_check_rx_config(show_dialog=True)
 
     def do_check_rx_config(self, show_dialog: bool = False):
-        if not self.connected or self.busy:
+        if not self._link_free():
             if not self.connected:
                 self.control_tab.update_rx_active_config(None)
             return
@@ -798,7 +829,7 @@ class MainWindow(QWidget):
         self.do_check_tx_config(show_dialog=True)
 
     def do_check_tx_config(self, show_dialog: bool = False):
-        if not self.connected or self.busy:
+        if not self._link_free():
             if not self.connected:
                 self.control_tab.update_tx_active_config(None)
             return
@@ -847,7 +878,7 @@ class MainWindow(QWidget):
 
     def do_check_ip(self, show_dialog: bool = False):
         """IP'yi kontrol eder (logger enable/freeze, hat teşhisi, sürüm, saat, hız uyumu)."""
-        if not self.connected:
+        if not self._link_free(busy_ok=True):
             if show_dialog:
                 QMessageBox.information(self, "IP Durumu", "Debug Bridge bağlı değil.")
             return
@@ -899,7 +930,7 @@ class MainWindow(QWidget):
         self._run_job("IP durumu düzeltiliyor", job, on_ok=after)
 
     def do_toggle_rx_enable(self, enable: bool):
-        if not self.connected:
+        if not self._link_free(busy_ok=True):
             return
         if not self._confirm_if_pcs_active("RX Logger Enable değiştirme"):
             self.control_tab.chk_rx_en.blockSignals(True)
@@ -938,7 +969,7 @@ class MainWindow(QWidget):
             QTimer.singleShot(80, self.do_refresh_tx_bit)
 
     def do_refresh_tx_bit(self):
-        if not self.connected or self.busy:
+        if not self._link_free():
             if not self.connected:
                 self.tx_sent_tab.update_tx_bit_status(None)
             return
@@ -1045,7 +1076,7 @@ class MainWindow(QWidget):
         )
 
     def tx_write(self, title: str, writes: list[tuple[str, int]], on_done=None, quiet: bool = False, verify: bool = True) -> bool:
-        if not self.connected:
+        if not self._link_free(busy_ok=True):
             QMessageBox.information(self, APP, "Debug Bridge bağlı değil (çevrimdışı modda yazma yapılamaz).")
             return False
         miss = self.rm.missing([r for r, _ in writes])
@@ -1061,7 +1092,7 @@ class MainWindow(QWidget):
 
     def tx_scheduler_write(self, enable: bool, writes: list[tuple[str, int]], on_result=None) -> bool:
         """Scheduler başlatırken öncesinde, durdururken sonrasında TX_WORD_CNT okur; on_result(ok, word_cnt)."""
-        if not self.connected:
+        if not self._link_free(busy_ok=True):
             QMessageBox.information(self, APP, "Debug Bridge bağlı değil (çevrimdışı modda yazma yapılamaz).")
             return False
         miss = self.rm.missing([r for r, _ in writes])
@@ -1110,7 +1141,7 @@ class MainWindow(QWidget):
 
     def do_probe_pcs(self):
         from .. import pcs_test
-        if not self.connected or not self.client:
+        if not self._link_free(busy_ok=True) or not self.client:
             self.test_tab.set_pcs_probe_result([], error="Debug Bridge bağlı değil.")
             return
         ip_base = self.rm.base if self.rm.is_loaded() else None
@@ -1192,7 +1223,7 @@ class MainWindow(QWidget):
 
     def do_pcs_load_start(self, opts: dict):
         from .. import pcs_test
-        if not self.connected or self.busy or not self.client:
+        if not self._link_free() or not self.client:
             return
         rm = self.rm
         ip_base = rm.base if rm.is_loaded() else 0x00010000
@@ -1275,7 +1306,7 @@ class MainWindow(QWidget):
 
     def do_pcs_start(self, pcs_base: int):
         from .. import pcs_test
-        if not self.connected or self.busy or not self.client:
+        if not self._link_free() or not self.client:
             return
 
         def job():
@@ -1328,7 +1359,7 @@ class MainWindow(QWidget):
 
     def do_pcs_stop(self, pcs_base: int):
         from .. import pcs_test
-        if not self.connected or self.busy or not self.client:
+        if not self._link_free() or not self.client:
             return
 
         def job():
@@ -1344,7 +1375,7 @@ class MainWindow(QWidget):
 
     def do_pcs_clear(self, pcs_base: int):
         from .. import pcs_test
-        if not self.connected or self.busy or not self.client:
+        if not self._link_free() or not self.client:
             return
 
         def job():
@@ -1363,7 +1394,7 @@ class MainWindow(QWidget):
 
     def do_pcs_update_gap(self, pcs_base: int, gap_ms: int):
         from .. import pcs_test
-        if not self.connected or self.busy or not self.client:
+        if not self._link_free() or not self.client:
             return
         rep = self.test_tab._reports.get("pcs") or {}
         clk_hz = int(rep.get("clk_hz") or round((self.ci.clk_mhz or 50.0) * 1e6))
@@ -1383,7 +1414,7 @@ class MainWindow(QWidget):
 
     def do_pcs_update_stop_on_fail(self, pcs_base: int, stop_on_fail: bool):
         from .. import pcs_test
-        if not self.connected or self.busy or not self.client:
+        if not self._link_free() or not self.client:
             return
         self.bus.run(
             lambda: pcs_test.update_stop_on_fail(self.client, pcs_base, stop_on_fail),
@@ -1392,7 +1423,7 @@ class MainWindow(QWidget):
         )
 
     def do_inspect_pcs_channel(self, ch: str):
-        if not self.connected or self.busy:
+        if not self._link_free():
             return
         idx = self.cb_channel.findData(ch)
         if idx >= 0:
@@ -1402,7 +1433,7 @@ class MainWindow(QWidget):
 
     def do_run_selftest(self, opts: dict):
         from .. import busbox_test, selftest
-        if not self.connected or self.busy:
+        if not self._link_free():
             return
         rm = self.rm
         self.recalc()
