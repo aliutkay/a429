@@ -142,8 +142,7 @@ class ControlTab(QWidget):
         self.rx_card = look.Card(margins=0, spacing=0, object_name="SubCard")
         rxh = _card_header(self.rx_card)
         rxh.addWidget(look.label("RX Kanal Kontrolü", "cardTitle"))
-        self.rx_ch_pill = look.Pill("RX0", "accent")
-        rxh.addWidget(self.rx_ch_pill)
+        rxh.addWidget(app.cb_channel)              # kanal seçimi bu kartta (üst barda değil)
         rxh.addStretch(1)
         self.chk_rx_en = QCheckBox("Logger Enable")
         self.chk_rx_en.setToolTip("Kanalın CTRL.ENABLE bitini açıp kapatır")
@@ -575,7 +574,6 @@ class ControlTab(QWidget):
                 f.write(self.log_txt.toPlainText())
 
     def update_map_summary(self, client, rm, ch: str):
-        self.rx_ch_pill.set(channel_label(ch), "accent")
         self.tx_drv_pill.set(self.app.ci.driver.name, "ok")
         if client is None:
             self.lbl_map_state.setText("Çevrimdışı mod (AXIL Studio Debug Bridge'den açın veya --sim kullanın)")

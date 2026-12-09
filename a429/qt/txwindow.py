@@ -309,6 +309,13 @@ class TxLivePanel(QWidget):
         self.lbl_sched_info = QLabel("")
         self.lbl_sched_info.setWordWrap(True)
         sl.addWidget(self.lbl_sched_info)
+        # 1 Word'ün hattaki süresi (TX config'ten) ve Scheduler ile Word periyodu
+        self.lbl_word_time = QLabel("")
+        self.lbl_word_time.setWordWrap(True)
+        self.lbl_word_time.setToolTip("1 Word = 32 Bit (TX_CUST_PULSE + NULL); Word + Gap = art arda iki Word'ün "
+                                      "başlangıçları arasındaki en kısa süre (TX_CUST_GAP_DUR dahil). "
+                                      "Scheduler periyodu = Word + Gap + Inter-word gap.")
+        lay.addWidget(self.lbl_word_time)
         lay.addWidget(self.w_sched)
 
         # Manuel: tek satır
@@ -344,6 +351,17 @@ class TxLivePanel(QWidget):
         bit_clk = res.get("nom_clk", (None, None, None))[1]
         return calc_sched(self._cfg_dict(), self.app.ci.clk_mhz, self._tbit_us(), p.name,
                           bit_clk=bit_clk, gap_clk=res.get("gap_clk"))
+
+    def _update_word_time(self, by_sched):
+        res = getattr(self.app, "res_tx", None) or {}
+        igap = None
+        if by_sched:
+            try:
+                igap = self.sched_values()[1]
+            except ValueError:
+                igap = None
+        self.lbl_word_time.setText(word_time_text(res, self.app.ci.clk_mhz, igap))
+        self.lbl_word_time.setStyleSheet(f"color: {look.tokens()['text']}; font-weight: 600;")
 
     def sched_writes(self) -> list[tuple[str, int]]:
         delay, gap, _ = self.sched_values()
@@ -653,6 +671,7 @@ class TxLivePanel(QWidget):
         for w in (self.lbl_gap, self.ed_gap, self.cb_gap_u):
             w.setVisible(not by_per)
 
+        self._update_word_time(by_sched)
         try:
             delay_clk, gap_clk, _ = self.sched_values()
             count = sched_count_value(self._cfg_dict())
@@ -667,6 +686,22 @@ class TxLivePanel(QWidget):
             self.lbl_sched_info.setText(first_line)
             self.lbl_sched_info.setStyleSheet(f"color: {look.tokens()['danger']};")
         self._update_manual_text()
+
+
+def word_time_text(res: dict, mhz: float, igap_clk: int | None = None) -> str:
+    """1 Word'ün süresi (clk ve µs) ve, Scheduler'ın inter-word gap'i verilirse, Word periyodu."""
+    word, word_gap = res.get("word_clk"), res.get("word_gap_clk")
+    if not word or not word_gap or mhz <= 0:
+        return ""
+    us = lambda clk: f"{clk / mhz:,.2f}".rstrip("0").rstrip(".")
+    text = (f"1 Word (32 Bit): {word:,} clk = {us(word)} µs  ·  Word + Gap: {word_gap:,} clk = {us(word_gap)} µs")
+    if igap_clk is not None:
+        period = word_gap + max(1, int(igap_clk))
+        text += (f"  ·  Scheduler periyodu: {period:,} clk = {us(period)} µs "
+                 f"(≈ {mhz * 1e6 / period:,.0f} Word/s)")
+    else:
+        text += f"  ·  en fazla ≈ {mhz * 1e6 / word_gap:,.0f} Word/s"
+    return text
 
 
 class TxLiveWindow(QDialog):

@@ -168,13 +168,12 @@ class MainWindow(QWidget):
         hrow.addWidget(self.lbl_ip)
         hrow.addSpacing(10)
 
-        hrow.addWidget(look.label("Kanal:", "muted"))
+        # RX kanal seçimi Kontrol sekmesindeki "RX Kanal Kontrolü" kartında (o kartın kanalı)
         self.cb_channel = QComboBox()
         self.cb_channel.setMinimumWidth(90)
+        self.cb_channel.setToolTip("RX Config gönderme, Logger Enable, sayaçlar ve RX okuma bu kanal için yapılır")
         self.cb_channel.currentIndexChanged.connect(self._on_channel_changed)
-        hrow.addWidget(self.cb_channel)
 
-        hrow.addSpacing(10)
         self.conn_pill = look.Pill("")
         hrow.addWidget(self.conn_pill)
 

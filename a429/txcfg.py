@@ -79,6 +79,8 @@ def compute_tx(ci, override: str = "Kapalı", rm: RegMap | None = None) -> dict:
     fpga_null = (null / fhi, null / mhz, null / flo)
     fpga_bit = (bit / fhi, bit / mhz, bit / flo)
     fpga_gap = (gap / fhi, gap / mhz, gap / flo)
+    word_clk = 32 * bit                           # 1 Word hatta: 32 Bit
+    word_gap_clk = word_clk + gap                 # + zorunlu TX Gap: art arda Word'lerin en kısa periyodu
 
     line_pulse = (
         fpga_pulse[0] + d_thr[0] + d_drv[0],
@@ -129,6 +131,8 @@ def compute_tx(ci, override: str = "Kapalı", rm: RegMap | None = None) -> dict:
         "Pulse tepesinde düz bölge (µs)": flat_top,
         "Null fazında düz bölge (µs)": flat_null,
         "Word Gap süresi (µs)": fpga_gap,
+        "1 Word süresi (32 Bit, µs)": tuple(32 * b for b in fpga_bit),
+        "Word + Gap: en kısa Word periyodu (µs)": (word_gap_clk / fhi, word_gap_clk / mhz, word_gap_clk / flo),
         "Line Driver diferansiyel genliği Vdiff (V)": drv.vdiff,
         "Gerçek Bit Rate (kbps)": rate_act,
     }
@@ -263,7 +267,9 @@ def compute_tx(ci, override: str = "Kapalı", rm: RegMap | None = None) -> dict:
     comp_txt = " · Gecikme telafili" if ci.tx_comp_delay else ""
     text = (
         f"TX: {p.name} · Driver: {drv.name} · 1 Bit = {bit:,} clk ({bit / mhz:g} µs) · "
-        f"Pulse {pulse:,} · Null {null:,} · Gap {gap:,} clk · {slp_txt}{comp_txt}"
+        f"Pulse {pulse:,} · Null {null:,} · Gap {gap:,} clk · {slp_txt}{comp_txt}\n"
+        f"1 Word (32 Bit) = {word_clk:,} clk ({word_clk / mhz:g} µs) · Word + Gap = {word_gap_clk:,} clk "
+        f"({word_gap_clk / mhz:g} µs) · en fazla {mhz * 1e6 / word_gap_clk:,.0f} Word/s"
     )
     return {
         "regs": regs,
@@ -274,5 +280,7 @@ def compute_tx(ci, override: str = "Kapalı", rm: RegMap | None = None) -> dict:
         "single": single,
         "nom_clk": (pulse, bit, null),
         "gap_clk": gap,
+        "word_clk": word_clk,
+        "word_gap_clk": word_gap_clk,
         "text": text,
     }

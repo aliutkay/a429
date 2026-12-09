@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from dataclasses import dataclass, asdict
 
 from . import ipmap
@@ -604,6 +605,7 @@ def read_channel(
     lock = acquire(bus, scope, label=f"RX okuma {ch}") if scope else acquire(bus, label=f"RX okuma {ch}")
     frozen = False
     try:
+        t_start = time.monotonic()
         if log:
             log(f"[RX Okuma · {ch}] Başlıyor…")
         set_field(bus, rm, p + "CTRL", "FREEZE", 1, quiet=quiet, on_write=on_write)
@@ -707,7 +709,11 @@ def read_channel(
             if log:
                 log(f"UYARI: Okuma sırasında sayaç değişti (Word {wtot} → {wend}, Error {etot} → {eend}).")
         if log:
-            log(f"[RX Okuma · {ch}] Tamamlandı: {wn} Word, {en} Error, {bn} Word Bit Diagnostic.")
+            el = max(1e-6, time.monotonic() - t_start)
+            recs = wn + en + bn * 32
+            log(f"[RX Okuma · {ch}] Tamamlandı: {wn} Word, {en} Error, {bn} Word Bit Diagnostic · "
+                f"{el:.2f} s · {recs:,} kayıt, {recs / el:,.0f} kayıt/s ({1000 * el / max(1, recs):.1f} ms/kayıt; "
+                f"her kayıt tek hexbus burst'ü).")
 
         summary = {
             "total_word_cnt": wtot,
