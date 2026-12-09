@@ -1780,9 +1780,10 @@ def load_and_start(
     if info.dmem_size < 256:
         raise PcsError(f"PCS D-mem boyu en az 256 word olmalı (mevcut {info.dmem_size}).")
 
-    lock = getattr(client, "lock", None)
-    if lock:
-        client.lock()
+    from .locks import acquire, pcs_scope
+    # Yalnızca PCS'in kendi registerları kilitlenir (I-mem/D-mem portları, CTRL ...): yükleme
+    # sürerken kartın geri kalanı Debug Bridge'e ve diğer arayüzlere açık kalır.
+    lock = acquire(client, pcs_scope(base), label="PCS yükleme")
     try:
         # Önce durdur + resetle (I-mem, IMEM_CNT ve IMEM_SUM korunur)
         _abs_batch(client, [
@@ -1845,11 +1846,7 @@ def load_and_start(
                     f"(SUM 0x{compiled.imem_sum:08X}) ve başlatıldı.")
         return probe_pcs_at(client, base, name=info.name, parent=info.parent, is_ip_parent=info.is_ip_parent)
     finally:
-        if lock:
-            try:
-                client.unlock()
-            except Exception:  # noqa: BLE001
-                pass
+        lock.release()
 
 
 def stop_pcs(client, pcs_base: int):

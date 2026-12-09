@@ -974,7 +974,8 @@ class TestTab(QWidget):
                 self.start_pcs_poll()
 
     def _on_pcs_poll_tick(self):
-        if self.mode() != "pcs" or not self.app.connected or self._busy:
+        # Uzun bir iş (RX okuma, self-test) sürerken de telemetri okunur: ayrı iş parçacığında koşar
+        if self.mode() != "pcs" or not self.app.connected:
             return
         self.app.do_pcs_read(self.pcs_base_addr(), quiet=True)
 

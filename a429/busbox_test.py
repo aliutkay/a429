@@ -792,9 +792,9 @@ def run(
     prog = progress or (lambda d, t, m: None)
     t_start = time.monotonic()
     aborted = False
-    lock = getattr(bus, "lock", None)
-    if lock:
-        bus.lock()
+    from .locks import acquire
+    # Test IP'yi ve bus box'ı baştan sona yeniden kurar: tüm hat kilitlenir (link)
+    lock = acquire(bus, None, label="Bus box testi")
     try:
         for i, (tid, title, fn, sp) in enumerate(steps):
             prog(i, len(steps), f"{title}" + (f" · {sp}" if sp else ""))
@@ -826,11 +826,7 @@ def run(
                 bb.close()
             except Exception:
                 pass
-        if lock:
-            try:
-                bus.unlock()
-            except Exception:
-                pass
+        lock.release()
     prog(len(steps), len(steps), "Tamamlandı")
     counts = {k: sum(1 for r in results if r.status == k) for k in ("PASS", "FAIL", "ERROR", "SKIP")}
     return {

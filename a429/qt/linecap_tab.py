@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import linecap as LC
+from .. import locks as LK
 from .. import pcs_test as P
 from ..regs import channel_label, channel_prefix
 from . import look
@@ -248,11 +249,12 @@ class LineCapTab(QWidget):
 
         def worker():
             msg = ""
-            locked = False
+            lock = None
             try:
-                if hasattr(client, "lock"):
-                    client.lock()
-                    locked = True
+                # Hat yakalama tüm hattı alır (link kilidi): yakalama boyunca başka hiçbir blok karta
+                # erişemez, UART'ın bütün bant genişliği halka okumaya kalır. Başkalarının istekleri
+                # Studio'da sırada bekler; Debug Bridge'in canlı izlemesi duraklar ve sonra sürer.
+                lock = LK.acquire(client, None, label="Hat yakalama")
                 t0 = LC.load_and_run(client, pcs_base, prog)
                 log(f"[Hat yakalama] PCS 0x{pcs_base:08X}: {prog.insn_count} komutluk program yüklendi; "
                     f"{', '.join(chans)} kaydediliyor (halka {prog.capacity} kayıt).")
@@ -267,11 +269,8 @@ class LineCapTab(QWidget):
                     LC.stop(client, pcs_base)
                 except Exception:  # noqa: BLE001
                     pass
-                if locked:
-                    try:
-                        client.unlock()
-                    except Exception:  # noqa: BLE001
-                        pass
+                if lock is not None:
+                    lock.release()
                 self._done_sig.emit(msg)
 
         self._t_started = time.monotonic()

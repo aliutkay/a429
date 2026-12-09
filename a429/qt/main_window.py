@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
+from .. import locks as LK
 from .. import project as P
 from ..decode import DecodeSettings, export_txt, import_txt
 from ..ip import (
@@ -54,6 +55,10 @@ class MainWindow(QWidget):
         self.setMinimumSize(1060, 680)
 
         self.bus = Worker(self)
+        # PCS telemetrisi ayrı bir iş parçacığında: uzun bir iş (RX okuma, test) sürerken de akar.
+        # İstekleri Studio sıraya koyar; aynı arayüzün kilidi kendi isteklerini durdurmaz.
+        self.telem_bus = Worker(self)
+        self._pcs_guard = None      # otonom test sürerken IP + PCS üzerinde guard kilidi (LK.Held)
         self.ci = ConfigInputs()
         self.rs = ReadSettings(out_dir=DEFAULT_OUT_DIR)
         self.ds = DecodeSettings()
@@ -293,6 +298,16 @@ class MainWindow(QWidget):
                 QTimer.singleShot(50, self.do_refresh_status)
                 QTimer.singleShot(120, self.do_check_tx_config)
                 QTimer.singleShot(200, self.do_check_ip)
+        elif kind == "guard_write":
+            addrs = ", ".join(f"0x{int(a):08X}" for a in (ev.get("addrs") or [])[:6])
+            self.log(f"UYARI: {ev.get('by', '?')} otonom testin kullandığı registerlara yazdı ({addrs}). "
+                     "Test sonuçları bu andan sonra etkilenmiş olabilir.")
+            self.set_status(f"Uyarı: {ev.get('by', '?')} otonom test registerlarına yazdı")
+        elif kind == "guard_warning":
+            self.log(f"UYARI: {ev.get('message', 'Başka bir arayüzün koruduğu registerlara yazıldı')}")
+        elif kind == "locks_lost":
+            self._pcs_guard = None
+            self.log("Kart bağlantısı koptu: AXIL Studio kilitleri kalktı.")
         elif kind == "ip_removed":
             QMessageBox.warning(self, APP, f"{self.rm.name} artık adres haritasında değil.")
             self._closing = True
@@ -1124,6 +1139,7 @@ class MainWindow(QWidget):
             and not telem.get("halted_on_fail")
             and telem.get("run_state") != "TAMAMLANDI"
         )
+        self._set_pcs_guard(running)
         if running:
             self._pcs_active = True
             self.control_tab.set_outdated(
@@ -1142,6 +1158,37 @@ class MainWindow(QWidget):
                     else "Otonom PCS testi donanım ayarlarını/sayaçlarını değiştirdi — güncel değerler için 'Şimdi Yenile'ye basın."
                 )
                 self.control_tab.set_outdated("stale", reason)
+
+    def _set_pcs_guard(self, on: bool):
+        """Otonom test sürerken ARINC 429 IP'si ve PCS üzerinde guard: kimse engellenmez (okumalar,
+        Debug Bridge, diğer IP'ler serbest) ama başkası bu registerlara yazarsa iki taraf da uyarılır."""
+        if not self.client or on == (self._pcs_guard is not None):
+            return
+        if not on:
+            held, self._pcs_guard = self._pcs_guard, None
+            if isinstance(held, LK.Held):
+                self.telem_bus.run(held.release)
+            return
+        scope = [s for s in (LK.ip_scope(self.client),) if s] + [LK.pcs_scope(self.test_tab.pcs_base_addr())]
+        self._pcs_guard = "pending"
+
+        def job():
+            return LK.acquire(self.client, scope, mode="guard", label="PCS otonom test")
+
+        def ok(held):
+            if self._pcs_guard != "pending":        # test bu arada bitti
+                self.telem_bus.run(held.release)
+                return
+            self._pcs_guard = held if held.held else None
+            if held.held:
+                self.log("[PCS] Otonom test registerları korumada (guard): başka bir arayüz yazarsa uyarı gelir.")
+
+        def err(exc):
+            if self._pcs_guard == "pending":
+                self._pcs_guard = None
+            self.log(f"[PCS] Guard alınamadı: {exc}")
+
+        self.telem_bus.run(job, ok=ok, err=err)
 
     def do_pcs_load_start(self, opts: dict):
         from .. import pcs_test
@@ -1209,15 +1256,18 @@ class MainWindow(QWidget):
             return pcs_test.read_telemetry(self.client, pcs_base)
 
         self._selftest_running = True
+        self._pcs_loading = True
 
         def ok(telem):
             self._selftest_running = False
+            self._pcs_loading = False
             self.test_tab.set_pcs_telemetry(telem)
             self._sync_pcs_control_state(telem)
             self.test_tab.start_pcs_poll()
 
         def finished(ok_flag):
             self._selftest_running = False
+            self._pcs_loading = False
             if not ok_flag:
                 self.test_tab.set_pcs_telemetry(None, "PCS yüklenemedi (İşlem Logu'na bakın)")
 
@@ -1249,10 +1299,12 @@ class MainWindow(QWidget):
 
     def do_pcs_read(self, pcs_base: int, quiet: bool = False):
         from .. import pcs_test
-        if not self.connected or self.busy or not self.client:
+        if not self.connected or not self.client:
             return
-        if getattr(self, "_pcs_reading", False):
-            return
+        if getattr(self, "_pcs_reading", False) or getattr(self, "_pcs_loading", False):
+            return          # önceki okuma sürüyor / PCS yükleniyor
+        if self.linecap_tab.running:
+            return          # hat yakalama hattın tamamını kullanıyor: bant genişliği ona kalsın
         self._pcs_reading = True
 
         def job():
@@ -1272,7 +1324,7 @@ class MainWindow(QWidget):
                 self.test_tab.set_pcs_telemetry(None, str(e))
                 self.log(f"[PCS] Okuma hatası: {e}")
 
-        self.bus.run(job, ok=ok, err=err)
+        self.telem_bus.run(job, ok=ok, err=err)
 
     def do_pcs_stop(self, pcs_base: int):
         from .. import pcs_test
@@ -1674,6 +1726,7 @@ class MainWindow(QWidget):
         self._stop_flag.set()
         self.test_tab.stop_pcs_poll()
         self.linecap_tab.shutdown()
+        self._set_pcs_guard(False)
         if self.linecap_tab.wave is not None:
             self.linecap_tab.wave.close()
         self.control_tab.close_floating()

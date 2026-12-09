@@ -812,9 +812,9 @@ def run(bus, rm: RegMap, rx_channels: list[str], selected: list[str] | None = No
     prog = progress or (lambda d, t, m: None)
     t_start = time.monotonic()
     aborted = False
-    lock = getattr(bus, "lock", None)
-    if lock:
-        bus.lock()
+    from .locks import acquire
+    # Test IP'yi ve test düzeneğini baştan sona yeniden kurar: tüm hat kilitlenir (link)
+    lock = acquire(bus, None, label="Self-test")
     try:
         for i, (tid, title, fn, sp) in enumerate(steps):
             prog(i, len(steps), f"{title}" + (f" · {sp}" if sp else ""))
@@ -845,8 +845,7 @@ def run(bus, rm: RegMap, rx_channels: list[str], selected: list[str] | None = No
         prog(len(steps), len(steps), "Tamamlandı")
     finally:
         restore(c)
-        if lock:
-            bus.unlock()
+        lock.release()
     counts = {k: sum(1 for r in results if r.status == k) for k in ("PASS", "FAIL", "ERROR", "SKIP")}
     sim_info = {"cycles": getattr(bus, "sim_cycles", None)}
     return {

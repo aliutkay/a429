@@ -582,7 +582,8 @@ def read_channel(
 ) -> dict:
     """Seçili kanalın Word, Error ve Bit Diagnostic RAM'lerini okur.
 
-    Okuma boyunca Debug Bridge kilitlenir (bus.lock) ve kanal FREEZE=1 tutulur.
+    Okuma boyunca bu IP'nin registerları kilitlenir (exclusive: başkası FREEZE'li okumanın arasına
+    giremez; kartın geri kalanı açık kalır) ve kanal FREEZE=1 tutulur.
     """
     miss = rm.missing_for_rx_read(ch)
     if miss:
@@ -597,7 +598,10 @@ def read_channel(
         if stopped():
             raise IpError("Kullanıcı durdurdu.")
 
-    bus.lock()
+    from .locks import acquire, ip_scope
+    scope = ip_scope(bus)
+    # IP'nin adı bilinmiyorsa (simülatör, eski Studio) tüm hat kilitlenir
+    lock = acquire(bus, scope, label=f"RX okuma {ch}") if scope else acquire(bus, label=f"RX okuma {ch}")
     frozen = False
     try:
         if log:
@@ -735,10 +739,7 @@ def read_channel(
             except Exception as e:
                 if log:
                     log(f"UYARI: {ch} FREEZE kapatılamadı: {e}")
-        try:
-            bus.unlock()
-        except Exception:
-            pass
+        lock.release()
 
 
 # =====================================================================================
