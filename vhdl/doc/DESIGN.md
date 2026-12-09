@@ -1,4 +1,4 @@
-# arinc429_ip — Tasarım Dokümanı (IP 2.1.0)
+# arinc429_ip — Tasarım Dokümanı (IP 2.2.0)
 
 ARINC 429 verici (TX), verici doğrulama (TX BIT + Word Checker) ve çok kanallı alıcı (RX0..RXn) IP'si.
 
@@ -90,6 +90,16 @@ Yazılım bu üç register'ı okuyarak kendini yapılandırmaya uyarlar.
 - **Blok okuma:** Kaydın son register'ı okununca (`WORD_RD_GAP_ERR`, `ERR_RD_DATA`, `BIT_RD_NULL`; `rd_strobe`) işaretçi
   dairesel olarak +1 ilerler. Bit işaretçisi `{word_idx, bit_idx}` olarak birlikte artar.
 - Böylece başlangıç adresi bir kez yazılıp blok hiç ek `RADDR` yazmadan okunur. Kanal başına adres alanı 1 KB'tır.
+- **Akış okuma (IP 2.2):** `WORD_STREAM` (+0x118), `ERR_STREAM` (+0x134), `BIT_STREAM` (+0x14C) her okunuşta kaydın
+  sıradaki 32-bit parçasını verir; kaydın son parçası okununca işaretçi +1 ilerler. Parça sırası ve bit düzeni `RD_*`
+  register'larıyla aynıdır:
+  - Word: `TS_MSB`, `TS_LSB`, `DATA`, `GAP`, `GAP_ERR` (5 okuma / kayıt)
+  - Error: `TS_MSB`, `TS_LSB`, `INFO` (`[31:16]` ADDR, `[15:0]` CODE), `DATA` (4 okuma / kayıt)
+  - Bit: `PULSE`, `NULL` (`[31:16]` ERR, `[15:0]` DUR; 2 okuma / bit)
+
+  `RADDR` bir kez yazılıp aynı adrese sabit adresli tek bir burst (hexbus `R<5N>`, artırmasız) atılarak N kayıt tek
+  istekte okunur. `RADDR` yazımı, `CTRL.CLEAR`, kanal reseti ve eski usul son register okuması parça sayacını sıfırlar.
+  İki akış okuması arasında en az 2 clk olmalıdır (hexbus AXI master'ı okumaları tek tek, en az 3 clk arayla yapar).
 
 ---
 
@@ -167,7 +177,7 @@ pin ─► cdc_sync ─► glitch_filter ─► rx_decoder ─► rx_logger ─�
 - **Gap ölçümü:** bit 31'in null süresi hattan ayırt edilemez. Bu yüzden bit 31'in bitişi, bit 31 pulse + bit 30 null olarak tahmin edilir;
   gap bu noktadan sayılır.
 - **Logger:** RAM'e yazma olayın (`word_valid`, `bit_valid`, hata) geldiği clk'de yapılır; arada yazma register'ı yoktur.
-  - `CTRL.ENABLE = 0` (reset varsayılanı) iken hiçbir kayıt yazılmaz ve sayaçlar artmaz. Decoder arka planda çalışmaya devam eder.
+  - `CTRL.ENABLE` reset değeri **1**'dir (IP 2.2; önceki sürümlerde 0). `CTRL.ENABLE = 0` iken hiçbir kayıt yazılmaz ve sayaçlar artmaz. Decoder arka planda çalışmaya devam eder.
   - `FREEZE` veya `GLOBAL_FREEZE` aktifken kayıt yazılmaz, atılanlar `DROP_CNT` ile sayılır.
 - **Word Checker (TX BIT):** TX'in gönderdiği her Word `tx_word_start` anında FIFO'ya girer. TX BIT alıcısından gelen her geçerli Word
   FIFO başıyla karşılaştırılır; hatalı alınan Word FIFO'dan düşülür. FIFO'nun veri dizileri reset almaz, geçerlilikleri `count` belirler.

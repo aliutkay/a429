@@ -86,7 +86,10 @@ def test_rx_config_and_read_channel():
 
     # Canlı durum okuma, enable ve temizleme
     st0 = read_channel_status(sim, rm, "RX0")
-    assert st0["word_cnt"] == 23 and st0["err_cnt"] == 3 and st0["enable"] is False
+    # IP 2.2: logger reset'te açık (CTRL.ENABLE reset = 1)
+    assert st0["word_cnt"] == 23 and st0["err_cnt"] == 3 and st0["enable"] is True
+    set_channel_enable(sim, rm, "RX0", False)
+    assert read_channel_status(sim, rm, "RX0")["enable"] is False
     set_channel_enable(sim, rm, "RX0", True)
     assert read_channel_status(sim, rm, "RX0")["enable"] is True
     clear_channel(sim, rm, "RX0")
@@ -316,6 +319,10 @@ def test_ip_health_check_finds_disabled_logger_and_stuck_line():
     sim = SimClient(num_rx=1)
     rm = RegMap(sim.ip)
     res = check_ip(sim, rm, clk_hz=50_000_000)
+    assert not any(f["fix"] == ("enable", "RX0") for f in res["findings"])   # IP 2.2: logger reset'te açık
+    for ch in ("RX0", "TB"):
+        set_channel_enable(sim, rm, ch, False)
+    res = check_ip(sim, rm, clk_hz=50_000_000)
     rx_off = [f for f in res["findings"] if f["area"] == "RX0" and f["fix"] == ("enable", "RX0")]
     assert res["worst"] == "error" and rx_off and rx_off[0]["level"] == "error"
     apply_fix(sim, rm, rx_off[0]["fix"])
@@ -365,3 +372,47 @@ def test_multi_rx_map_and_channels_independent():
     res = check_ip(sim, rm)
     assert any(f["area"] == "RX3" and "11" in f["title"] for f in res["findings"])
     assert not any(f["area"] in ("RX0", "RX1", "RX2") and "11" in f["title"] for f in res["findings"])
+
+
+def test_read_channel_stream_burst_matches_record_reads():
+    """IP 2.2: RAM'ler WORD/ERR/BIT_STREAM üzerinden sabit adresli burst ile okunur; sonuç kayıt
+    başına okuma (eski IP / burst'süz bağlantı) ile birebir aynıdır."""
+    sim = SimClient(num_rx=1, has_tx=True, has_txbit=True)
+    rm = RegMap(sim.ip)
+    sim.write(rm.offset("RX0_CTRL"), 1)
+    rs = ReadSettings()
+    bursts = []
+    real = sim.read_burst
+
+    def spy(*a, **kw):
+        bursts.append(kw.get("count"))
+        assert kw.get("inc") is False
+        return real(*a, **kw)
+
+    sim.read_burst = spy
+    logs = []
+    a = read_channel(sim, rm, "RX0", rs, log=logs.append)
+    assert bursts and "akış burst" in logs[-1]
+
+    class NoBurst:
+        def __init__(self, s):
+            self._s = s
+
+        def __getattr__(self, n):
+            if n == "read_burst":
+                raise AttributeError(n)
+            return getattr(self._s, n)
+
+    b = read_channel(NoBurst(sim), rm, "RX0", rs)
+    for key in ("words", "errors", "bits"):
+        assert a[key] == b[key], key
+
+    # Burst desteklenmiyorsa (eski AXIL Studio: unknown_op) kayıt başına okumaya döner
+    def refuse(*a, **kw):
+        raise RuntimeError("unknown_op")
+
+    sim.read_burst = refuse
+    logs = []
+    c = read_channel(sim, rm, "RX0", rs, log=logs.append)
+    assert any("kayıt başına okumaya geçildi" in m for m in logs)
+    assert c["words"] == a["words"] and c["bits"] == a["bits"]

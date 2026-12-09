@@ -145,7 +145,11 @@
 //   0x8E8  TB_DROP_CNT      RO
 //          [31:0]   TB_DROP_CNT      RO
 //   0x8EC  TB_LAST_WORD     RO
-//          [31:0]   TB_LAST_WORD     RO
+//          [31]     PARITY           RO
+//          [30:29]  SSM              RO
+//          [28:10]  DATA             RO
+//          [9:8]    SDI              RO
+//          [7:0]    LABEL_VAL        RO
 //   0x900  TB_WORD_RADDR    RW wr_strobe
 //          [7:0]    TB_WORD_RADDR    RW
 //   0x904  TB_WORD_RD_TS_MSB RO
@@ -158,6 +162,8 @@
 //          [31:0]   TB_WORD_RD_GAP   RO
 //   0x914  TB_WORD_RD_GAP_ERR RO rd_strobe
 //          [15:0]   TB_WORD_RD_GAP_ERR RO
+//   0x918  TB_WORD_STREAM   RO rd_strobe
+//          [31:0]   TB_WORD_STREAM   RO
 //   0x920  TB_ERR_RADDR     RW wr_strobe
 //          [7:0]    TB_ERR_RADDR     RW
 //   0x924  TB_ERR_RD_TS_MSB RO
@@ -169,6 +175,8 @@
 //          [15:0]   CODE             RO
 //   0x930  TB_ERR_RD_DATA   RO rd_strobe
 //          [31:0]   TB_ERR_RD_DATA   RO
+//   0x934  TB_ERR_STREAM    RO rd_strobe
+//          [31:0]   TB_ERR_STREAM    RO
 //   0x940  TB_BIT_RADDR     RW wr_strobe
 //          [10:8]   WORD_IDX         RW
 //          [4:0]    BIT_IDX          RW
@@ -178,6 +186,8 @@
 //   0x948  TB_BIT_RD_NULL   RO rd_strobe
 //          [31:16]  ERR              RO
 //          [15:0]   DUR              RO
+//   0x94C  TB_BIT_STREAM    RO rd_strobe
+//          [31:0]   TB_BIT_STREAM    RO
 //   0x9C0  TB_CHK_CTRL      RW
 //          [1]      CLEAR            PULSE
 //          [0]      ENABLE           RW
@@ -240,7 +250,11 @@
 //   0x40E8  RX0_DROP_CNT     RO
 //          [31:0]   RX0_DROP_CNT     RO
 //   0x40EC  RX0_LAST_WORD    RO
-//          [31:0]   RX0_LAST_WORD    RO
+//          [31]     PARITY           RO
+//          [30:29]  SSM              RO
+//          [28:10]  DATA             RO
+//          [9:8]    SDI              RO
+//          [7:0]    LABEL_VAL        RO
 //   0x4100  RX0_WORD_RADDR   RW wr_strobe
 //          [7:0]    RX0_WORD_RADDR   RW
 //   0x4104  RX0_WORD_RD_TS_MSB RO
@@ -253,6 +267,8 @@
 //          [31:0]   RX0_WORD_RD_GAP  RO
 //   0x4114  RX0_WORD_RD_GAP_ERR RO rd_strobe
 //          [15:0]   RX0_WORD_RD_GAP_ERR RO
+//   0x4118  RX0_WORD_STREAM  RO rd_strobe
+//          [31:0]   RX0_WORD_STREAM  RO
 //   0x4120  RX0_ERR_RADDR    RW wr_strobe
 //          [7:0]    RX0_ERR_RADDR    RW
 //   0x4124  RX0_ERR_RD_TS_MSB RO
@@ -264,6 +280,8 @@
 //          [15:0]   CODE             RO
 //   0x4130  RX0_ERR_RD_DATA  RO rd_strobe
 //          [31:0]   RX0_ERR_RD_DATA  RO
+//   0x4134  RX0_ERR_STREAM   RO rd_strobe
+//          [31:0]   RX0_ERR_STREAM   RO
 //   0x4140  RX0_BIT_RADDR    RW wr_strobe
 //          [10:8]   WORD_IDX         RW
 //          [4:0]    BIT_IDX          RW
@@ -273,6 +291,8 @@
 //   0x4148  RX0_BIT_RD_NULL  RO rd_strobe
 //          [31:16]  ERR              RO
 //          [15:0]   DUR              RO
+//   0x414C  RX0_BIT_STREAM   RO rd_strobe
+//          [31:0]   RX0_BIT_STREAM   RO
 ////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
 //
@@ -433,7 +453,11 @@ module	arinc429_axil #(
 		input	wire	[31:0]      	i_tb_word_cnt,	// TB_WORD_CNT.TB_WORD_CNT RO
 		input	wire	[31:0]      	i_tb_err_cnt,	// TB_ERR_CNT.TB_ERR_CNT RO
 		input	wire	[31:0]      	i_tb_drop_cnt,	// TB_DROP_CNT.TB_DROP_CNT RO
-		input	wire	[31:0]      	i_tb_last_word,	// TB_LAST_WORD.TB_LAST_WORD RO
+		input	wire	[7:0]       	i_tb_last_word_label_val,	// TB_LAST_WORD.LABEL_VAL RO
+		input	wire	[1:0]       	i_tb_last_word_sdi,	// TB_LAST_WORD.SDI RO
+		input	wire	[18:0]      	i_tb_last_word_data,	// TB_LAST_WORD.DATA RO
+		input	wire	[1:0]       	i_tb_last_word_ssm,	// TB_LAST_WORD.SSM RO
+		input	wire	            	i_tb_last_word_parity,	// TB_LAST_WORD.PARITY RO
 		output	wire	[7:0]       	o_tb_word_raddr,	// TB_WORD_RADDR.TB_WORD_RADDR RW
 		output	wire	            	o_tb_word_raddr_wr,	// TB_WORD_RADDR write strobe
 		input	wire	[31:0]      	i_tb_word_rd_ts_msb,	// TB_WORD_RD_TS_MSB.TB_WORD_RD_TS_MSB RO
@@ -442,6 +466,8 @@ module	arinc429_axil #(
 		input	wire	[31:0]      	i_tb_word_rd_gap,	// TB_WORD_RD_GAP.TB_WORD_RD_GAP RO
 		input	wire	[15:0]      	i_tb_word_rd_gap_err,	// TB_WORD_RD_GAP_ERR.TB_WORD_RD_GAP_ERR RO
 		output	wire	            	o_tb_word_rd_gap_err_rd,	// TB_WORD_RD_GAP_ERR read strobe
+		input	wire	[31:0]      	i_tb_word_stream,	// TB_WORD_STREAM.TB_WORD_STREAM RO
+		output	wire	            	o_tb_word_stream_rd,	// TB_WORD_STREAM read strobe
 		output	wire	[7:0]       	o_tb_err_raddr,	// TB_ERR_RADDR.TB_ERR_RADDR RW
 		output	wire	            	o_tb_err_raddr_wr,	// TB_ERR_RADDR write strobe
 		input	wire	[31:0]      	i_tb_err_rd_ts_msb,	// TB_ERR_RD_TS_MSB.TB_ERR_RD_TS_MSB RO
@@ -450,6 +476,8 @@ module	arinc429_axil #(
 		input	wire	[15:0]      	i_tb_err_rd_info_addr,	// TB_ERR_RD_INFO.ADDR RO
 		input	wire	[31:0]      	i_tb_err_rd_data,	// TB_ERR_RD_DATA.TB_ERR_RD_DATA RO
 		output	wire	            	o_tb_err_rd_data_rd,	// TB_ERR_RD_DATA read strobe
+		input	wire	[31:0]      	i_tb_err_stream,	// TB_ERR_STREAM.TB_ERR_STREAM RO
+		output	wire	            	o_tb_err_stream_rd,	// TB_ERR_STREAM read strobe
 		output	wire	[4:0]       	o_tb_bit_raddr_bit_idx,	// TB_BIT_RADDR.BIT_IDX RW
 		output	wire	[2:0]       	o_tb_bit_raddr_word_idx,	// TB_BIT_RADDR.WORD_IDX RW
 		output	wire	            	o_tb_bit_raddr_wr,	// TB_BIT_RADDR write strobe
@@ -458,6 +486,8 @@ module	arinc429_axil #(
 		input	wire	[15:0]      	i_tb_bit_rd_null_dur,	// TB_BIT_RD_NULL.DUR RO
 		input	wire	[15:0]      	i_tb_bit_rd_null_err,	// TB_BIT_RD_NULL.ERR RO
 		output	wire	            	o_tb_bit_rd_null_rd,	// TB_BIT_RD_NULL read strobe
+		input	wire	[31:0]      	i_tb_bit_stream,	// TB_BIT_STREAM.TB_BIT_STREAM RO
+		output	wire	            	o_tb_bit_stream_rd,	// TB_BIT_STREAM read strobe
 		output	wire	            	o_tb_chk_ctrl_enable,	// TB_CHK_CTRL.ENABLE RW
 		output	wire	            	o_tb_chk_ctrl_clear,	// TB_CHK_CTRL.CLEAR PULSE
 		output	wire	[31:0]      	o_tb_chk_timeout,	// TB_CHK_TIMEOUT.TB_CHK_TIMEOUT RW
@@ -498,7 +528,11 @@ module	arinc429_axil #(
 		input	wire	[31:0]      	i_rx0_word_cnt,	// RX0_WORD_CNT.RX0_WORD_CNT RO
 		input	wire	[31:0]      	i_rx0_err_cnt,	// RX0_ERR_CNT.RX0_ERR_CNT RO
 		input	wire	[31:0]      	i_rx0_drop_cnt,	// RX0_DROP_CNT.RX0_DROP_CNT RO
-		input	wire	[31:0]      	i_rx0_last_word,	// RX0_LAST_WORD.RX0_LAST_WORD RO
+		input	wire	[7:0]       	i_rx0_last_word_label_val,	// RX0_LAST_WORD.LABEL_VAL RO
+		input	wire	[1:0]       	i_rx0_last_word_sdi,	// RX0_LAST_WORD.SDI RO
+		input	wire	[18:0]      	i_rx0_last_word_data,	// RX0_LAST_WORD.DATA RO
+		input	wire	[1:0]       	i_rx0_last_word_ssm,	// RX0_LAST_WORD.SSM RO
+		input	wire	            	i_rx0_last_word_parity,	// RX0_LAST_WORD.PARITY RO
 		output	wire	[7:0]       	o_rx0_word_raddr,	// RX0_WORD_RADDR.RX0_WORD_RADDR RW
 		output	wire	            	o_rx0_word_raddr_wr,	// RX0_WORD_RADDR write strobe
 		input	wire	[31:0]      	i_rx0_word_rd_ts_msb,	// RX0_WORD_RD_TS_MSB.RX0_WORD_RD_TS_MSB RO
@@ -507,6 +541,8 @@ module	arinc429_axil #(
 		input	wire	[31:0]      	i_rx0_word_rd_gap,	// RX0_WORD_RD_GAP.RX0_WORD_RD_GAP RO
 		input	wire	[15:0]      	i_rx0_word_rd_gap_err,	// RX0_WORD_RD_GAP_ERR.RX0_WORD_RD_GAP_ERR RO
 		output	wire	            	o_rx0_word_rd_gap_err_rd,	// RX0_WORD_RD_GAP_ERR read strobe
+		input	wire	[31:0]      	i_rx0_word_stream,	// RX0_WORD_STREAM.RX0_WORD_STREAM RO
+		output	wire	            	o_rx0_word_stream_rd,	// RX0_WORD_STREAM read strobe
 		output	wire	[7:0]       	o_rx0_err_raddr,	// RX0_ERR_RADDR.RX0_ERR_RADDR RW
 		output	wire	            	o_rx0_err_raddr_wr,	// RX0_ERR_RADDR write strobe
 		input	wire	[31:0]      	i_rx0_err_rd_ts_msb,	// RX0_ERR_RD_TS_MSB.RX0_ERR_RD_TS_MSB RO
@@ -515,6 +551,8 @@ module	arinc429_axil #(
 		input	wire	[15:0]      	i_rx0_err_rd_info_addr,	// RX0_ERR_RD_INFO.ADDR RO
 		input	wire	[31:0]      	i_rx0_err_rd_data,	// RX0_ERR_RD_DATA.RX0_ERR_RD_DATA RO
 		output	wire	            	o_rx0_err_rd_data_rd,	// RX0_ERR_RD_DATA read strobe
+		input	wire	[31:0]      	i_rx0_err_stream,	// RX0_ERR_STREAM.RX0_ERR_STREAM RO
+		output	wire	            	o_rx0_err_stream_rd,	// RX0_ERR_STREAM read strobe
 		output	wire	[4:0]       	o_rx0_bit_raddr_bit_idx,	// RX0_BIT_RADDR.BIT_IDX RW
 		output	wire	[2:0]       	o_rx0_bit_raddr_word_idx,	// RX0_BIT_RADDR.WORD_IDX RW
 		output	wire	            	o_rx0_bit_raddr_wr,	// RX0_BIT_RADDR write strobe
@@ -522,7 +560,9 @@ module	arinc429_axil #(
 		input	wire	[15:0]      	i_rx0_bit_rd_pulse_err,	// RX0_BIT_RD_PULSE.ERR RO
 		input	wire	[15:0]      	i_rx0_bit_rd_null_dur,	// RX0_BIT_RD_NULL.DUR RO
 		input	wire	[15:0]      	i_rx0_bit_rd_null_err,	// RX0_BIT_RD_NULL.ERR RO
-		output	wire	            	o_rx0_bit_rd_null_rd	// RX0_BIT_RD_NULL read strobe
+		output	wire	            	o_rx0_bit_rd_null_rd,	// RX0_BIT_RD_NULL read strobe
+		input	wire	[31:0]      	i_rx0_bit_stream,	// RX0_BIT_STREAM.RX0_BIT_STREAM RO
+		output	wire	            	o_rx0_bit_stream_rd	// RX0_BIT_STREAM read strobe
 		// }}}
 	);
 
@@ -742,7 +782,7 @@ module	arinc429_axil #(
 	initial	r_tx_cust_timing = 32'h0;
 	initial	r_tx_cust_gap_dur = 32'h0;
 	initial	r_tx_cust_slp = 32'h0;
-	initial	r_tb_ctrl = 32'h0;
+	initial	r_tb_ctrl = 32'h1;
 	initial	r_tb_cfg = 32'h0;
 	initial	r_tb_cust_pulse = 32'h0;
 	initial	r_tb_cust_bit = 32'h0;
@@ -754,7 +794,7 @@ module	arinc429_axil #(
 	initial	r_tb_bit_raddr = 32'h0;
 	initial	r_tb_chk_ctrl = 32'h0;
 	initial	r_tb_chk_timeout = 32'h0;
-	initial	r_rx0_ctrl = 32'h0;
+	initial	r_rx0_ctrl = 32'h1;
 	initial	r_rx0_cfg = 32'h0;
 	initial	r_rx0_cust_pulse = 32'h0;
 	initial	r_rx0_cust_bit = 32'h0;
@@ -780,7 +820,7 @@ module	arinc429_axil #(
 		r_tx_cust_timing <= 32'h0;
 		r_tx_cust_gap_dur <= 32'h0;
 		r_tx_cust_slp <= 32'h0;
-		r_tb_ctrl <= 32'h0;
+		r_tb_ctrl <= 32'h1;
 		r_tb_cfg <= 32'h0;
 		r_tb_cust_pulse <= 32'h0;
 		r_tb_cust_bit <= 32'h0;
@@ -792,7 +832,7 @@ module	arinc429_axil #(
 		r_tb_bit_raddr <= 32'h0;
 		r_tb_chk_ctrl <= 32'h0;
 		r_tb_chk_timeout <= 32'h0;
-		r_rx0_ctrl <= 32'h0;
+		r_rx0_ctrl <= 32'h1;
 		r_rx0_cfg <= 32'h0;
 		r_rx0_cust_pulse <= 32'h0;
 		r_rx0_cust_bit <= 32'h0;
@@ -914,6 +954,14 @@ module	arinc429_axil #(
 	else
 		stb_tb_word_rd_gap_err_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd581);
 	assign	o_tb_word_rd_gap_err_rd = stb_tb_word_rd_gap_err_rd;
+	reg	stb_tb_word_stream_rd;
+	initial	stb_tb_word_stream_rd = 0;
+	always @(posedge S_AXI_ACLK)
+	if (i_reset)
+		stb_tb_word_stream_rd <= 0;
+	else
+		stb_tb_word_stream_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd582);
+	assign	o_tb_word_stream_rd = stb_tb_word_stream_rd;
 	reg	stb_tb_err_raddr_wr;
 	initial	stb_tb_err_raddr_wr = 0;
 	always @(posedge S_AXI_ACLK)
@@ -930,6 +978,14 @@ module	arinc429_axil #(
 	else
 		stb_tb_err_rd_data_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd588);
 	assign	o_tb_err_rd_data_rd = stb_tb_err_rd_data_rd;
+	reg	stb_tb_err_stream_rd;
+	initial	stb_tb_err_stream_rd = 0;
+	always @(posedge S_AXI_ACLK)
+	if (i_reset)
+		stb_tb_err_stream_rd <= 0;
+	else
+		stb_tb_err_stream_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd589);
+	assign	o_tb_err_stream_rd = stb_tb_err_stream_rd;
 	reg	stb_tb_bit_raddr_wr;
 	initial	stb_tb_bit_raddr_wr = 0;
 	always @(posedge S_AXI_ACLK)
@@ -946,6 +1002,14 @@ module	arinc429_axil #(
 	else
 		stb_tb_bit_rd_null_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd594);
 	assign	o_tb_bit_rd_null_rd = stb_tb_bit_rd_null_rd;
+	reg	stb_tb_bit_stream_rd;
+	initial	stb_tb_bit_stream_rd = 0;
+	always @(posedge S_AXI_ACLK)
+	if (i_reset)
+		stb_tb_bit_stream_rd <= 0;
+	else
+		stb_tb_bit_stream_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd595);
+	assign	o_tb_bit_stream_rd = stb_tb_bit_stream_rd;
 	reg	stb_rx0_word_raddr_wr;
 	initial	stb_rx0_word_raddr_wr = 0;
 	always @(posedge S_AXI_ACLK)
@@ -962,6 +1026,14 @@ module	arinc429_axil #(
 	else
 		stb_rx0_word_rd_gap_err_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd4165);
 	assign	o_rx0_word_rd_gap_err_rd = stb_rx0_word_rd_gap_err_rd;
+	reg	stb_rx0_word_stream_rd;
+	initial	stb_rx0_word_stream_rd = 0;
+	always @(posedge S_AXI_ACLK)
+	if (i_reset)
+		stb_rx0_word_stream_rd <= 0;
+	else
+		stb_rx0_word_stream_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd4166);
+	assign	o_rx0_word_stream_rd = stb_rx0_word_stream_rd;
 	reg	stb_rx0_err_raddr_wr;
 	initial	stb_rx0_err_raddr_wr = 0;
 	always @(posedge S_AXI_ACLK)
@@ -978,6 +1050,14 @@ module	arinc429_axil #(
 	else
 		stb_rx0_err_rd_data_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd4172);
 	assign	o_rx0_err_rd_data_rd = stb_rx0_err_rd_data_rd;
+	reg	stb_rx0_err_stream_rd;
+	initial	stb_rx0_err_stream_rd = 0;
+	always @(posedge S_AXI_ACLK)
+	if (i_reset)
+		stb_rx0_err_stream_rd <= 0;
+	else
+		stb_rx0_err_stream_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd4173);
+	assign	o_rx0_err_stream_rd = stb_rx0_err_stream_rd;
 	reg	stb_rx0_bit_raddr_wr;
 	initial	stb_rx0_bit_raddr_wr = 0;
 	always @(posedge S_AXI_ACLK)
@@ -994,6 +1074,14 @@ module	arinc429_axil #(
 	else
 		stb_rx0_bit_rd_null_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd4178);
 	assign	o_rx0_bit_rd_null_rd = stb_rx0_bit_rd_null_rd;
+	reg	stb_rx0_bit_stream_rd;
+	initial	stb_rx0_bit_stream_rd = 0;
+	always @(posedge S_AXI_ACLK)
+	if (i_reset)
+		stb_rx0_bit_stream_rd <= 0;
+	else
+		stb_rx0_bit_stream_rd <= axil_read_ready && (arskd_addr[REG_AW-1:0] == 13'd4179);
+	assign	o_rx0_bit_stream_rd = stb_rx0_bit_stream_rd;
 
 	// IP-side outputs
 	assign	o_soft_reset_rst_all = p_soft_reset[0];
@@ -1073,7 +1161,7 @@ module	arinc429_axil #(
 	begin
 		case(arskd_addr[REG_AW-1:0])
 		13'd0:	axil_read_data	<= { 32'h41343239 };
-		13'd1:	axil_read_data	<= { 32'h20100 };
+		13'd1:	axil_read_data	<= { 32'h20200 };
 		13'd2:	axil_read_data	<= { 20'h0, 1'h1, 1'h0, 1'h1, 1'h1, 3'h0, 5'h1 };
 		13'd3:	axil_read_data	<= { 8'h0, 8'h3, 8'h8, 8'h8 };
 		13'd4:	axil_read_data	<= { 32'h2FAF080 };
@@ -1115,21 +1203,24 @@ module	arinc429_axil #(
 		13'd568:	axil_read_data	<= { i_tb_word_cnt };
 		13'd569:	axil_read_data	<= { i_tb_err_cnt };
 		13'd570:	axil_read_data	<= { i_tb_drop_cnt };
-		13'd571:	axil_read_data	<= { i_tb_last_word };
+		13'd571:	axil_read_data	<= { i_tb_last_word_parity, i_tb_last_word_ssm, i_tb_last_word_data, i_tb_last_word_sdi, i_tb_last_word_label_val };
 		13'd576:	axil_read_data	<= { 24'h0, r_tb_word_raddr[7:0] };
 		13'd577:	axil_read_data	<= { i_tb_word_rd_ts_msb };
 		13'd578:	axil_read_data	<= { i_tb_word_rd_ts_lsb };
 		13'd579:	axil_read_data	<= { i_tb_word_rd_data };
 		13'd580:	axil_read_data	<= { i_tb_word_rd_gap };
 		13'd581:	axil_read_data	<= { 16'h0, i_tb_word_rd_gap_err };
+		13'd582:	axil_read_data	<= { i_tb_word_stream };
 		13'd584:	axil_read_data	<= { 24'h0, r_tb_err_raddr[7:0] };
 		13'd585:	axil_read_data	<= { i_tb_err_rd_ts_msb };
 		13'd586:	axil_read_data	<= { i_tb_err_rd_ts_lsb };
 		13'd587:	axil_read_data	<= { i_tb_err_rd_info_addr, i_tb_err_rd_info_code };
 		13'd588:	axil_read_data	<= { i_tb_err_rd_data };
+		13'd589:	axil_read_data	<= { i_tb_err_stream };
 		13'd592:	axil_read_data	<= { 21'h0, r_tb_bit_raddr[10:8], 3'h0, r_tb_bit_raddr[4:0] };
 		13'd593:	axil_read_data	<= { i_tb_bit_rd_pulse_err, i_tb_bit_rd_pulse_dur };
 		13'd594:	axil_read_data	<= { i_tb_bit_rd_null_err, i_tb_bit_rd_null_dur };
+		13'd595:	axil_read_data	<= { i_tb_bit_stream };
 		13'd624:	axil_read_data	<= { 30'h0, 1'h0, r_tb_chk_ctrl[0] };
 		13'd625:	axil_read_data	<= { r_tb_chk_timeout[31:0] };
 		13'd626:	axil_read_data	<= { i_tb_chk_ok_cnt };
@@ -1151,21 +1242,24 @@ module	arinc429_axil #(
 		13'd4152:	axil_read_data	<= { i_rx0_word_cnt };
 		13'd4153:	axil_read_data	<= { i_rx0_err_cnt };
 		13'd4154:	axil_read_data	<= { i_rx0_drop_cnt };
-		13'd4155:	axil_read_data	<= { i_rx0_last_word };
+		13'd4155:	axil_read_data	<= { i_rx0_last_word_parity, i_rx0_last_word_ssm, i_rx0_last_word_data, i_rx0_last_word_sdi, i_rx0_last_word_label_val };
 		13'd4160:	axil_read_data	<= { 24'h0, r_rx0_word_raddr[7:0] };
 		13'd4161:	axil_read_data	<= { i_rx0_word_rd_ts_msb };
 		13'd4162:	axil_read_data	<= { i_rx0_word_rd_ts_lsb };
 		13'd4163:	axil_read_data	<= { i_rx0_word_rd_data };
 		13'd4164:	axil_read_data	<= { i_rx0_word_rd_gap };
 		13'd4165:	axil_read_data	<= { 16'h0, i_rx0_word_rd_gap_err };
+		13'd4166:	axil_read_data	<= { i_rx0_word_stream };
 		13'd4168:	axil_read_data	<= { 24'h0, r_rx0_err_raddr[7:0] };
 		13'd4169:	axil_read_data	<= { i_rx0_err_rd_ts_msb };
 		13'd4170:	axil_read_data	<= { i_rx0_err_rd_ts_lsb };
 		13'd4171:	axil_read_data	<= { i_rx0_err_rd_info_addr, i_rx0_err_rd_info_code };
 		13'd4172:	axil_read_data	<= { i_rx0_err_rd_data };
+		13'd4173:	axil_read_data	<= { i_rx0_err_stream };
 		13'd4176:	axil_read_data	<= { 21'h0, r_rx0_bit_raddr[10:8], 3'h0, r_rx0_bit_raddr[4:0] };
 		13'd4177:	axil_read_data	<= { i_rx0_bit_rd_pulse_err, i_rx0_bit_rd_pulse_dur };
 		13'd4178:	axil_read_data	<= { i_rx0_bit_rd_null_err, i_rx0_bit_rd_null_dur };
+		13'd4179:	axil_read_data	<= { i_rx0_bit_stream };
 		default:	axil_read_data	<= 0;
 		endcase
 

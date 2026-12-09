@@ -14,7 +14,7 @@ Gruplama kuralı: aynı işleve ait küçük alanlar tek 32-bit register'da duru
 """
 from __future__ import annotations
 
-IP_VERSION = (2, 1, 0)
+IP_VERSION = (2, 2, 0)
 IP_VERSION_STR = "%d.%d.%d" % IP_VERSION
 IP_VERSION_WORD = (IP_VERSION[0] << 16) | (IP_VERSION[1] << 8) | IP_VERSION[2]
 IP_ID_WORD = 0x41343239  # 'A429'
@@ -225,7 +225,7 @@ def _build(num_rx=1, has_tx=True, has_txbit=True, has_bitdiag=True, clk_hz=50_00
     def page(P: str, base: int, rin: str, rout: str, checker: bool):
         p = P.lower()
         B.reg(P + "CTRL", base + 0x00, [
-            f("ENABLE", 0, 1, "RW", 0, "Logger kayıt etkin (0 iken Word ve hata KAYDEDİLMEZ)", f"{rin}.ctrl_enable"),
+            f("ENABLE", 0, 1, "RW", 1, "Logger kayıt etkin (reset: 1; 0 iken Word ve hata KAYDEDİLMEZ)", f"{rin}.ctrl_enable"),
             f("FREEZE", 1, 1, "RW", 0, "RAM okuma için dondur", f"{rin}.ctrl_freeze"),
             f("CLEAR", 2, 1, "PULSE", 0, "Sayaç ve RAM pointer'larını temizle", f"{rin}.ctrl_clear"),
         ], f"{P[:-1]} kanal kontrolü")
@@ -268,7 +268,15 @@ def _build(num_rx=1, has_tx=True, has_txbit=True, has_bitdiag=True, clk_hz=50_00
         B.sreg(P + "WORD_CNT", base + 0xE0, 32, "RO", 0, "Geçerli Word sayısı", f"{rout}.word_cnt")
         B.sreg(P + "ERR_CNT", base + 0xE4, 32, "RO", 0, "Hata kaydı sayısı", f"{rout}.err_cnt")
         B.sreg(P + "DROP_CNT", base + 0xE8, 32, "RO", 0, "Freeze sırasında atılan kayıt sayısı", f"{rout}.drop_cnt")
-        B.sreg(P + "LAST_WORD", base + 0xEC, 32, "RO", 0, "Alınan son geçerli Word", f"{rout}.last_word")
+        lw = f"{rout}.last_word"
+        B.reg(P + "LAST_WORD", base + 0xEC, [
+            f("LABEL_VAL", 0, 8, "RO", 0, "Label (octal, TX_WORD.LABEL_VAL ile aynı sıra; hattaki ters sıra çevrilmiş)",
+              f"{lw}(7 downto 0)"),
+            f("SDI", 8, 2, "RO", 0, "SDI", f"{lw}(9 downto 8)"),
+            f("DATA", 10, 19, "RO", 0, "Data (19-bit)", f"{lw}(28 downto 10)"),
+            f("SSM", 29, 2, "RO", 0, "SSM", f"{lw}(30 downto 29)"),
+            f("PARITY", 31, 1, "RO", 0, "Parity biti (hattan geldiği gibi)", f"{lw}(31)"),
+        ], "Alınan son geçerli Word (TX_WORD ile aynı bit düzeni; 32 bit tek okumada da okunur)")
         # Word kaydı (son register okununca pointer +1)
         B.sreg(P + "WORD_RADDR", base + 0x100, wdepth_log2, "RW", 0,
                "Word RAM başlangıç okuma adresi (yazınca pointer yüklenir)", f"s_{p}word_raddr",
@@ -280,6 +288,10 @@ def _build(num_rx=1, has_tx=True, has_txbit=True, has_bitdiag=True, clk_hz=50_00
         B.sreg(P + "WORD_RD_GAP_ERR", base + 0x114, 16, "RO", 0,
                "Word kaydı Gap gürültüsü, glitch clk (okununca pointer +1)", f"{rout}.word_rd_gap_err",
                rd=f"{rin}.word_rd_last")
+        B.sreg(P + "WORD_STREAM", base + 0x118, 32, "RO", 0,
+               "Word akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); "
+               "5. okumada pointer +1. Sabit adresli burst R(5N) N kaydı okur", f"{rout}.word_stream",
+               rd=f"{rin}.word_stream_rd")
         # Error kaydı
         B.sreg(P + "ERR_RADDR", base + 0x120, edepth_log2, "RW", 0,
                "Error RAM başlangıç okuma adresi (yazınca pointer yüklenir)", f"s_{p}err_raddr",
@@ -293,6 +305,10 @@ def _build(num_rx=1, has_tx=True, has_txbit=True, has_bitdiag=True, clk_hz=50_00
         B.sreg(P + "ERR_RD_DATA", base + 0x130, 32, "RO", 0,
                "Error kaydı ölçüm/beklenen veri (okununca pointer +1)", f"{rout}.err_rd_data",
                rd=f"{rin}.err_rd_last")
+        B.sreg(P + "ERR_STREAM", base + 0x134, 32, "RO", 0,
+               "Error akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, INFO, DATA); "
+               "4. okumada pointer +1. Sabit adresli burst R(4N) N kaydı okur", f"{rout}.err_stream",
+               rd=f"{rin}.err_stream_rd")
         # Bit Diagnostic kaydı
         B.reg(P + "BIT_RADDR", base + 0x140, [
             f("BIT_IDX", 0, 5, "RW", 0, "Bit indeksi (0-31)", f"{rin}.bit_raddr_bit"),
@@ -306,6 +322,10 @@ def _build(num_rx=1, has_tx=True, has_txbit=True, has_bitdiag=True, clk_hz=50_00
             f("DUR", 0, 16, "RO", 0, "Bit Null süresi (clk)", f"{rout}.bit_rd_null"),
             f("ERR", 16, 16, "RO", 0, "Bit Null gürültüsü (glitch clk)", f"{rout}.bit_rd_null_err"),
         ], "Bit Null süresi ve gürültüsü (okununca pointer +1)", rd=f"{rin}.bit_rd_last")
+        B.sreg(P + "BIT_STREAM", base + 0x14C, 32, "RO", 0,
+               "Bit akış okuma: her okuma kaydın sıradaki parçası (PULSE, NULL; [15:0] DUR, [31:16] ERR); "
+               "2. okumada pointer +1. Sabit adresli burst R(2N) N bit kaydı okur", f"{rout}.bit_stream",
+               rd=f"{rin}.bit_stream_rd")
         if checker:
             B.reg(P + "CHK_CTRL", base + 0x1C0, [
                 f("ENABLE", 0, 1, "RW", 0, "Word Checker etkin", f"{rin}.chk_enable"),

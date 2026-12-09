@@ -84,7 +84,11 @@ module tb;
     reg  [31:0] i_tb_word_cnt = 0;
     reg  [31:0] i_tb_err_cnt = 0;
     reg  [31:0] i_tb_drop_cnt = 0;
-    reg  [31:0] i_tb_last_word = 0;
+    reg  [7:0]  i_tb_last_word_label_val = 0;
+    reg  [1:0]  i_tb_last_word_sdi = 0;
+    reg  [18:0] i_tb_last_word_data = 0;
+    reg  [1:0]  i_tb_last_word_ssm = 0;
+    reg         i_tb_last_word_parity = 0;
     wire [7:0]  o_tb_word_raddr;
     wire        o_tb_word_raddr_wr;
     reg  [31:0] i_tb_word_rd_ts_msb = 0;
@@ -93,6 +97,8 @@ module tb;
     reg  [31:0] i_tb_word_rd_gap = 0;
     reg  [15:0] i_tb_word_rd_gap_err = 0;
     wire        o_tb_word_rd_gap_err_rd;
+    reg  [31:0] i_tb_word_stream = 0;
+    wire        o_tb_word_stream_rd;
     wire [7:0]  o_tb_err_raddr;
     wire        o_tb_err_raddr_wr;
     reg  [31:0] i_tb_err_rd_ts_msb = 0;
@@ -101,6 +107,8 @@ module tb;
     reg  [15:0] i_tb_err_rd_info_addr = 0;
     reg  [31:0] i_tb_err_rd_data = 0;
     wire        o_tb_err_rd_data_rd;
+    reg  [31:0] i_tb_err_stream = 0;
+    wire        o_tb_err_stream_rd;
     wire [4:0]  o_tb_bit_raddr_bit_idx;
     wire [2:0]  o_tb_bit_raddr_word_idx;
     wire        o_tb_bit_raddr_wr;
@@ -109,6 +117,8 @@ module tb;
     reg  [15:0] i_tb_bit_rd_null_dur = 0;
     reg  [15:0] i_tb_bit_rd_null_err = 0;
     wire        o_tb_bit_rd_null_rd;
+    reg  [31:0] i_tb_bit_stream = 0;
+    wire        o_tb_bit_stream_rd;
     wire        o_tb_chk_ctrl_enable;
     wire        o_tb_chk_ctrl_clear;
     wire [31:0] o_tb_chk_timeout;
@@ -149,7 +159,11 @@ module tb;
     reg  [31:0] i_rx0_word_cnt = 0;
     reg  [31:0] i_rx0_err_cnt = 0;
     reg  [31:0] i_rx0_drop_cnt = 0;
-    reg  [31:0] i_rx0_last_word = 0;
+    reg  [7:0]  i_rx0_last_word_label_val = 0;
+    reg  [1:0]  i_rx0_last_word_sdi = 0;
+    reg  [18:0] i_rx0_last_word_data = 0;
+    reg  [1:0]  i_rx0_last_word_ssm = 0;
+    reg         i_rx0_last_word_parity = 0;
     wire [7:0]  o_rx0_word_raddr;
     wire        o_rx0_word_raddr_wr;
     reg  [31:0] i_rx0_word_rd_ts_msb = 0;
@@ -158,6 +172,8 @@ module tb;
     reg  [31:0] i_rx0_word_rd_gap = 0;
     reg  [15:0] i_rx0_word_rd_gap_err = 0;
     wire        o_rx0_word_rd_gap_err_rd;
+    reg  [31:0] i_rx0_word_stream = 0;
+    wire        o_rx0_word_stream_rd;
     wire [7:0]  o_rx0_err_raddr;
     wire        o_rx0_err_raddr_wr;
     reg  [31:0] i_rx0_err_rd_ts_msb = 0;
@@ -166,6 +182,8 @@ module tb;
     reg  [15:0] i_rx0_err_rd_info_addr = 0;
     reg  [31:0] i_rx0_err_rd_data = 0;
     wire        o_rx0_err_rd_data_rd;
+    reg  [31:0] i_rx0_err_stream = 0;
+    wire        o_rx0_err_stream_rd;
     wire [4:0]  o_rx0_bit_raddr_bit_idx;
     wire [2:0]  o_rx0_bit_raddr_word_idx;
     wire        o_rx0_bit_raddr_wr;
@@ -174,6 +192,8 @@ module tb;
     reg  [15:0] i_rx0_bit_rd_null_dur = 0;
     reg  [15:0] i_rx0_bit_rd_null_err = 0;
     wire        o_rx0_bit_rd_null_rd;
+    reg  [31:0] i_rx0_bit_stream = 0;
+    wire        o_rx0_bit_stream_rd;
 
     arinc429_axil #(.C_AXI_ADDR_WIDTH(32)) dut (
         .S_AXI_ACLK(clk), .S_AXI_ARESETN(rstn),
@@ -256,7 +276,11 @@ module tb;
         .i_tb_word_cnt(i_tb_word_cnt),
         .i_tb_err_cnt(i_tb_err_cnt),
         .i_tb_drop_cnt(i_tb_drop_cnt),
-        .i_tb_last_word(i_tb_last_word),
+        .i_tb_last_word_label_val(i_tb_last_word_label_val),
+        .i_tb_last_word_sdi(i_tb_last_word_sdi),
+        .i_tb_last_word_data(i_tb_last_word_data),
+        .i_tb_last_word_ssm(i_tb_last_word_ssm),
+        .i_tb_last_word_parity(i_tb_last_word_parity),
         .o_tb_word_raddr(o_tb_word_raddr),
         .o_tb_word_raddr_wr(o_tb_word_raddr_wr),
         .i_tb_word_rd_ts_msb(i_tb_word_rd_ts_msb),
@@ -265,6 +289,8 @@ module tb;
         .i_tb_word_rd_gap(i_tb_word_rd_gap),
         .i_tb_word_rd_gap_err(i_tb_word_rd_gap_err),
         .o_tb_word_rd_gap_err_rd(o_tb_word_rd_gap_err_rd),
+        .i_tb_word_stream(i_tb_word_stream),
+        .o_tb_word_stream_rd(o_tb_word_stream_rd),
         .o_tb_err_raddr(o_tb_err_raddr),
         .o_tb_err_raddr_wr(o_tb_err_raddr_wr),
         .i_tb_err_rd_ts_msb(i_tb_err_rd_ts_msb),
@@ -273,6 +299,8 @@ module tb;
         .i_tb_err_rd_info_addr(i_tb_err_rd_info_addr),
         .i_tb_err_rd_data(i_tb_err_rd_data),
         .o_tb_err_rd_data_rd(o_tb_err_rd_data_rd),
+        .i_tb_err_stream(i_tb_err_stream),
+        .o_tb_err_stream_rd(o_tb_err_stream_rd),
         .o_tb_bit_raddr_bit_idx(o_tb_bit_raddr_bit_idx),
         .o_tb_bit_raddr_word_idx(o_tb_bit_raddr_word_idx),
         .o_tb_bit_raddr_wr(o_tb_bit_raddr_wr),
@@ -281,6 +309,8 @@ module tb;
         .i_tb_bit_rd_null_dur(i_tb_bit_rd_null_dur),
         .i_tb_bit_rd_null_err(i_tb_bit_rd_null_err),
         .o_tb_bit_rd_null_rd(o_tb_bit_rd_null_rd),
+        .i_tb_bit_stream(i_tb_bit_stream),
+        .o_tb_bit_stream_rd(o_tb_bit_stream_rd),
         .o_tb_chk_ctrl_enable(o_tb_chk_ctrl_enable),
         .o_tb_chk_ctrl_clear(o_tb_chk_ctrl_clear),
         .o_tb_chk_timeout(o_tb_chk_timeout),
@@ -321,7 +351,11 @@ module tb;
         .i_rx0_word_cnt(i_rx0_word_cnt),
         .i_rx0_err_cnt(i_rx0_err_cnt),
         .i_rx0_drop_cnt(i_rx0_drop_cnt),
-        .i_rx0_last_word(i_rx0_last_word),
+        .i_rx0_last_word_label_val(i_rx0_last_word_label_val),
+        .i_rx0_last_word_sdi(i_rx0_last_word_sdi),
+        .i_rx0_last_word_data(i_rx0_last_word_data),
+        .i_rx0_last_word_ssm(i_rx0_last_word_ssm),
+        .i_rx0_last_word_parity(i_rx0_last_word_parity),
         .o_rx0_word_raddr(o_rx0_word_raddr),
         .o_rx0_word_raddr_wr(o_rx0_word_raddr_wr),
         .i_rx0_word_rd_ts_msb(i_rx0_word_rd_ts_msb),
@@ -330,6 +364,8 @@ module tb;
         .i_rx0_word_rd_gap(i_rx0_word_rd_gap),
         .i_rx0_word_rd_gap_err(i_rx0_word_rd_gap_err),
         .o_rx0_word_rd_gap_err_rd(o_rx0_word_rd_gap_err_rd),
+        .i_rx0_word_stream(i_rx0_word_stream),
+        .o_rx0_word_stream_rd(o_rx0_word_stream_rd),
         .o_rx0_err_raddr(o_rx0_err_raddr),
         .o_rx0_err_raddr_wr(o_rx0_err_raddr_wr),
         .i_rx0_err_rd_ts_msb(i_rx0_err_rd_ts_msb),
@@ -338,6 +374,8 @@ module tb;
         .i_rx0_err_rd_info_addr(i_rx0_err_rd_info_addr),
         .i_rx0_err_rd_data(i_rx0_err_rd_data),
         .o_rx0_err_rd_data_rd(o_rx0_err_rd_data_rd),
+        .i_rx0_err_stream(i_rx0_err_stream),
+        .o_rx0_err_stream_rd(o_rx0_err_stream_rd),
         .o_rx0_bit_raddr_bit_idx(o_rx0_bit_raddr_bit_idx),
         .o_rx0_bit_raddr_word_idx(o_rx0_bit_raddr_word_idx),
         .o_rx0_bit_raddr_wr(o_rx0_bit_raddr_wr),
@@ -345,7 +383,9 @@ module tb;
         .i_rx0_bit_rd_pulse_err(i_rx0_bit_rd_pulse_err),
         .i_rx0_bit_rd_null_dur(i_rx0_bit_rd_null_dur),
         .i_rx0_bit_rd_null_err(i_rx0_bit_rd_null_err),
-        .o_rx0_bit_rd_null_rd(o_rx0_bit_rd_null_rd)
+        .o_rx0_bit_rd_null_rd(o_rx0_bit_rd_null_rd),
+        .i_rx0_bit_stream(i_rx0_bit_stream),
+        .o_rx0_bit_stream_rd(o_rx0_bit_stream_rd)
     );
 
     integer cnt_o_soft_reset_rst_all = 0;
@@ -384,18 +424,27 @@ module tb;
     integer cnt_o_tb_word_rd_gap_err_rd = 0;
     reg  [31:0] last_o_tb_word_rd_gap_err_rd = 0;
     always @(posedge clk) if (|o_tb_word_rd_gap_err_rd) begin cnt_o_tb_word_rd_gap_err_rd = cnt_o_tb_word_rd_gap_err_rd + 1; last_o_tb_word_rd_gap_err_rd = o_tb_word_rd_gap_err_rd; end
+    integer cnt_o_tb_word_stream_rd = 0;
+    reg  [31:0] last_o_tb_word_stream_rd = 0;
+    always @(posedge clk) if (|o_tb_word_stream_rd) begin cnt_o_tb_word_stream_rd = cnt_o_tb_word_stream_rd + 1; last_o_tb_word_stream_rd = o_tb_word_stream_rd; end
     integer cnt_o_tb_err_raddr_wr = 0;
     reg  [31:0] last_o_tb_err_raddr_wr = 0;
     always @(posedge clk) if (|o_tb_err_raddr_wr) begin cnt_o_tb_err_raddr_wr = cnt_o_tb_err_raddr_wr + 1; last_o_tb_err_raddr_wr = o_tb_err_raddr_wr; end
     integer cnt_o_tb_err_rd_data_rd = 0;
     reg  [31:0] last_o_tb_err_rd_data_rd = 0;
     always @(posedge clk) if (|o_tb_err_rd_data_rd) begin cnt_o_tb_err_rd_data_rd = cnt_o_tb_err_rd_data_rd + 1; last_o_tb_err_rd_data_rd = o_tb_err_rd_data_rd; end
+    integer cnt_o_tb_err_stream_rd = 0;
+    reg  [31:0] last_o_tb_err_stream_rd = 0;
+    always @(posedge clk) if (|o_tb_err_stream_rd) begin cnt_o_tb_err_stream_rd = cnt_o_tb_err_stream_rd + 1; last_o_tb_err_stream_rd = o_tb_err_stream_rd; end
     integer cnt_o_tb_bit_raddr_wr = 0;
     reg  [31:0] last_o_tb_bit_raddr_wr = 0;
     always @(posedge clk) if (|o_tb_bit_raddr_wr) begin cnt_o_tb_bit_raddr_wr = cnt_o_tb_bit_raddr_wr + 1; last_o_tb_bit_raddr_wr = o_tb_bit_raddr_wr; end
     integer cnt_o_tb_bit_rd_null_rd = 0;
     reg  [31:0] last_o_tb_bit_rd_null_rd = 0;
     always @(posedge clk) if (|o_tb_bit_rd_null_rd) begin cnt_o_tb_bit_rd_null_rd = cnt_o_tb_bit_rd_null_rd + 1; last_o_tb_bit_rd_null_rd = o_tb_bit_rd_null_rd; end
+    integer cnt_o_tb_bit_stream_rd = 0;
+    reg  [31:0] last_o_tb_bit_stream_rd = 0;
+    always @(posedge clk) if (|o_tb_bit_stream_rd) begin cnt_o_tb_bit_stream_rd = cnt_o_tb_bit_stream_rd + 1; last_o_tb_bit_stream_rd = o_tb_bit_stream_rd; end
     integer cnt_o_tb_chk_ctrl_clear = 0;
     reg  [31:0] last_o_tb_chk_ctrl_clear = 0;
     always @(posedge clk) if (|o_tb_chk_ctrl_clear) begin cnt_o_tb_chk_ctrl_clear = cnt_o_tb_chk_ctrl_clear + 1; last_o_tb_chk_ctrl_clear = o_tb_chk_ctrl_clear; end
@@ -411,18 +460,27 @@ module tb;
     integer cnt_o_rx0_word_rd_gap_err_rd = 0;
     reg  [31:0] last_o_rx0_word_rd_gap_err_rd = 0;
     always @(posedge clk) if (|o_rx0_word_rd_gap_err_rd) begin cnt_o_rx0_word_rd_gap_err_rd = cnt_o_rx0_word_rd_gap_err_rd + 1; last_o_rx0_word_rd_gap_err_rd = o_rx0_word_rd_gap_err_rd; end
+    integer cnt_o_rx0_word_stream_rd = 0;
+    reg  [31:0] last_o_rx0_word_stream_rd = 0;
+    always @(posedge clk) if (|o_rx0_word_stream_rd) begin cnt_o_rx0_word_stream_rd = cnt_o_rx0_word_stream_rd + 1; last_o_rx0_word_stream_rd = o_rx0_word_stream_rd; end
     integer cnt_o_rx0_err_raddr_wr = 0;
     reg  [31:0] last_o_rx0_err_raddr_wr = 0;
     always @(posedge clk) if (|o_rx0_err_raddr_wr) begin cnt_o_rx0_err_raddr_wr = cnt_o_rx0_err_raddr_wr + 1; last_o_rx0_err_raddr_wr = o_rx0_err_raddr_wr; end
     integer cnt_o_rx0_err_rd_data_rd = 0;
     reg  [31:0] last_o_rx0_err_rd_data_rd = 0;
     always @(posedge clk) if (|o_rx0_err_rd_data_rd) begin cnt_o_rx0_err_rd_data_rd = cnt_o_rx0_err_rd_data_rd + 1; last_o_rx0_err_rd_data_rd = o_rx0_err_rd_data_rd; end
+    integer cnt_o_rx0_err_stream_rd = 0;
+    reg  [31:0] last_o_rx0_err_stream_rd = 0;
+    always @(posedge clk) if (|o_rx0_err_stream_rd) begin cnt_o_rx0_err_stream_rd = cnt_o_rx0_err_stream_rd + 1; last_o_rx0_err_stream_rd = o_rx0_err_stream_rd; end
     integer cnt_o_rx0_bit_raddr_wr = 0;
     reg  [31:0] last_o_rx0_bit_raddr_wr = 0;
     always @(posedge clk) if (|o_rx0_bit_raddr_wr) begin cnt_o_rx0_bit_raddr_wr = cnt_o_rx0_bit_raddr_wr + 1; last_o_rx0_bit_raddr_wr = o_rx0_bit_raddr_wr; end
     integer cnt_o_rx0_bit_rd_null_rd = 0;
     reg  [31:0] last_o_rx0_bit_rd_null_rd = 0;
     always @(posedge clk) if (|o_rx0_bit_rd_null_rd) begin cnt_o_rx0_bit_rd_null_rd = cnt_o_rx0_bit_rd_null_rd + 1; last_o_rx0_bit_rd_null_rd = o_rx0_bit_rd_null_rd; end
+    integer cnt_o_rx0_bit_stream_rd = 0;
+    reg  [31:0] last_o_rx0_bit_stream_rd = 0;
+    always @(posedge clk) if (|o_rx0_bit_stream_rd) begin cnt_o_rx0_bit_stream_rd = cnt_o_rx0_bit_stream_rd + 1; last_o_rx0_bit_stream_rd = o_rx0_bit_stream_rd; end
 
     integer errors = 0, checks = 0;
     task check(input [8*48-1:0] name, input [31:0] got, input [31:0] exp);
@@ -460,7 +518,7 @@ module tb;
 
         // 1) Reset values
         axi_read(32'hA5A58000, v); check("IP_ID reset", v, 32'h41343239);
-        axi_read(32'hA5A58004, v); check("IP_VERSION reset", v, 32'h00020100);
+        axi_read(32'hA5A58004, v); check("IP_VERSION reset", v, 32'h00020200);
         axi_read(32'hA5A58008, v); check("CAPS reset", v, 32'h00000B01);
         axi_read(32'hA5A5800C, v); check("CAPS_MEM reset", v, 32'h00030808);
         axi_read(32'hA5A58010, v); check("CLK_HZ reset", v, 32'h02FAF080);
@@ -486,7 +544,7 @@ module tb;
         axi_read(32'hA5A58468, v); check("TX_ACT_SLP reset", v, 32'h00000000);
         axi_read(32'hA5A58480, v); check("TX_STATUS reset", v, 32'h00000000);
         axi_read(32'hA5A58484, v); check("TX_WORD_CNT reset", v, 32'h00000000);
-        axi_read(32'hA5A58800, v); check("TB_CTRL reset", v, 32'h00000000);
+        axi_read(32'hA5A58800, v); check("TB_CTRL reset", v, 32'h00000001);
         axi_read(32'hA5A58804, v); check("TB_STATUS reset", v, 32'h00000000);
         axi_read(32'hA5A58808, v); check("TB_CFG reset", v, 32'h00000000);
         axi_read(32'hA5A58840, v); check("TB_CUST_PULSE reset", v, 32'h00000000);
@@ -509,20 +567,23 @@ module tb;
         axi_read(32'hA5A5890C, v); check("TB_WORD_RD_DATA reset", v, 32'h00000000);
         axi_read(32'hA5A58910, v); check("TB_WORD_RD_GAP reset", v, 32'h00000000);
         axi_read(32'hA5A58914, v); check("TB_WORD_RD_GAP_ERR reset", v, 32'h00000000);
+        axi_read(32'hA5A58918, v); check("TB_WORD_STREAM reset", v, 32'h00000000);
         axi_read(32'hA5A58920, v); check("TB_ERR_RADDR reset", v, 32'h00000000);
         axi_read(32'hA5A58924, v); check("TB_ERR_RD_TS_MSB reset", v, 32'h00000000);
         axi_read(32'hA5A58928, v); check("TB_ERR_RD_TS_LSB reset", v, 32'h00000000);
         axi_read(32'hA5A5892C, v); check("TB_ERR_RD_INFO reset", v, 32'h00000000);
         axi_read(32'hA5A58930, v); check("TB_ERR_RD_DATA reset", v, 32'h00000000);
+        axi_read(32'hA5A58934, v); check("TB_ERR_STREAM reset", v, 32'h00000000);
         axi_read(32'hA5A58940, v); check("TB_BIT_RADDR reset", v, 32'h00000000);
         axi_read(32'hA5A58944, v); check("TB_BIT_RD_PULSE reset", v, 32'h00000000);
         axi_read(32'hA5A58948, v); check("TB_BIT_RD_NULL reset", v, 32'h00000000);
+        axi_read(32'hA5A5894C, v); check("TB_BIT_STREAM reset", v, 32'h00000000);
         axi_read(32'hA5A589C0, v); check("TB_CHK_CTRL reset", v, 32'h00000000);
         axi_read(32'hA5A589C4, v); check("TB_CHK_TIMEOUT reset", v, 32'h00000000);
         axi_read(32'hA5A589C8, v); check("TB_CHK_OK_CNT reset", v, 32'h00000000);
         axi_read(32'hA5A589CC, v); check("TB_CHK_ERR_CNT reset", v, 32'h00000000);
         axi_read(32'hA5A589D0, v); check("TB_CHK_STATUS reset", v, 32'h00000000);
-        axi_read(32'hA5A5C000, v); check("RX0_CTRL reset", v, 32'h00000000);
+        axi_read(32'hA5A5C000, v); check("RX0_CTRL reset", v, 32'h00000001);
         axi_read(32'hA5A5C004, v); check("RX0_STATUS reset", v, 32'h00000000);
         axi_read(32'hA5A5C008, v); check("RX0_CFG reset", v, 32'h00000000);
         axi_read(32'hA5A5C040, v); check("RX0_CUST_PULSE reset", v, 32'h00000000);
@@ -545,14 +606,17 @@ module tb;
         axi_read(32'hA5A5C10C, v); check("RX0_WORD_RD_DATA reset", v, 32'h00000000);
         axi_read(32'hA5A5C110, v); check("RX0_WORD_RD_GAP reset", v, 32'h00000000);
         axi_read(32'hA5A5C114, v); check("RX0_WORD_RD_GAP_ERR reset", v, 32'h00000000);
+        axi_read(32'hA5A5C118, v); check("RX0_WORD_STREAM reset", v, 32'h00000000);
         axi_read(32'hA5A5C120, v); check("RX0_ERR_RADDR reset", v, 32'h00000000);
         axi_read(32'hA5A5C124, v); check("RX0_ERR_RD_TS_MSB reset", v, 32'h00000000);
         axi_read(32'hA5A5C128, v); check("RX0_ERR_RD_TS_LSB reset", v, 32'h00000000);
         axi_read(32'hA5A5C12C, v); check("RX0_ERR_RD_INFO reset", v, 32'h00000000);
         axi_read(32'hA5A5C130, v); check("RX0_ERR_RD_DATA reset", v, 32'h00000000);
+        axi_read(32'hA5A5C134, v); check("RX0_ERR_STREAM reset", v, 32'h00000000);
         axi_read(32'hA5A5C140, v); check("RX0_BIT_RADDR reset", v, 32'h00000000);
         axi_read(32'hA5A5C144, v); check("RX0_BIT_RD_PULSE reset", v, 32'h00000000);
         axi_read(32'hA5A5C148, v); check("RX0_BIT_RD_NULL reset", v, 32'h00000000);
+        axi_read(32'hA5A5C14C, v); check("RX0_BIT_STREAM reset", v, 32'h00000000);
 
         // ---- IP_ID
 
@@ -859,144 +923,172 @@ module tb;
         axi_read(32'hA5A588E8, v); check("TB_DROP_CNT RO inputs", v, 32'hE901E35C);
 
         // ---- TB_LAST_WORD
-        i_tb_last_word = 32'hAB99254A;
-        axi_read(32'hA5A588EC, v); check("TB_LAST_WORD RO inputs", v, 32'hAB99254A);
+        i_tb_last_word_label_val = 8'hAB;
+        i_tb_last_word_sdi = 2'h1;
+        i_tb_last_word_data = 19'h26D4C;
+        i_tb_last_word_ssm = 2'h1;
+        i_tb_last_word_parity = 1'h1;
+        axi_read(32'hA5A588EC, v); check("TB_LAST_WORD RO inputs", v, 32'hA9B531AB);
 
         // ---- TB_WORD_RADDR
-        axi_write(32'hA5A58900, 32'h00000030, 4'hF);
-        axi_read(32'hA5A58900, v); check("TB_WORD_RADDR RW write", v, 32'h00000030);
-        check("o_tb_word_raddr", o_tb_word_raddr, 32'h30);
-        axi_write(32'hA5A58900, 32'h0000004D, 4'h1);
-        axi_read(32'hA5A58900, v); check("TB_WORD_RADDR WSTRB lane 0", v, 32'h0000004D);
+        axi_write(32'hA5A58900, 32'h000000F9, 4'hF);
+        axi_read(32'hA5A58900, v); check("TB_WORD_RADDR RW write", v, 32'h000000F9);
+        check("o_tb_word_raddr", o_tb_word_raddr, 32'hF9);
+        axi_write(32'hA5A58900, 32'h000000E1, 4'h1);
+        axi_read(32'hA5A58900, v); check("TB_WORD_RADDR WSTRB lane 0", v, 32'h000000E1);
         cnt_o_tb_word_raddr_wr = 0;
-        axi_write(32'hA5A58900, 32'h0000004D, 4'hF);
+        axi_write(32'hA5A58900, 32'h000000E1, 4'hF);
         repeat (2) @(posedge clk);
         check("o_tb_word_raddr_wr strobe", cnt_o_tb_word_raddr_wr, 1);
 
         // ---- TB_WORD_RD_TS_MSB
-        i_tb_word_rd_ts_msb = 32'h48BEAB13;
-        axi_read(32'hA5A58904, v); check("TB_WORD_RD_TS_MSB RO inputs", v, 32'h48BEAB13);
+        i_tb_word_rd_ts_msb = 32'h7FD63116;
+        axi_read(32'hA5A58904, v); check("TB_WORD_RD_TS_MSB RO inputs", v, 32'h7FD63116);
 
         // ---- TB_WORD_RD_TS_LSB
-        i_tb_word_rd_ts_lsb = 32'h966BAEA1;
-        axi_read(32'hA5A58908, v); check("TB_WORD_RD_TS_LSB RO inputs", v, 32'h966BAEA1);
+        i_tb_word_rd_ts_lsb = 32'hD8A064DF;
+        axi_read(32'hA5A58908, v); check("TB_WORD_RD_TS_LSB RO inputs", v, 32'hD8A064DF);
 
         // ---- TB_WORD_RD_DATA
-        i_tb_word_rd_data = 32'hF9341C68;
-        axi_read(32'hA5A5890C, v); check("TB_WORD_RD_DATA RO inputs", v, 32'hF9341C68);
+        i_tb_word_rd_data = 32'hF0DFB4A5;
+        axi_read(32'hA5A5890C, v); check("TB_WORD_RD_DATA RO inputs", v, 32'hF0DFB4A5);
 
         // ---- TB_WORD_RD_GAP
-        i_tb_word_rd_gap = 32'hE1EA24C4;
-        axi_read(32'hA5A58910, v); check("TB_WORD_RD_GAP RO inputs", v, 32'hE1EA24C4);
+        i_tb_word_rd_gap = 32'h815A47C5;
+        axi_read(32'hA5A58910, v); check("TB_WORD_RD_GAP RO inputs", v, 32'h815A47C5);
 
         // ---- TB_WORD_RD_GAP_ERR
-        i_tb_word_rd_gap_err = 16'h7FD6;
-        axi_read(32'hA5A58914, v); check("TB_WORD_RD_GAP_ERR RO inputs", v, 32'h00007FD6);
+        i_tb_word_rd_gap_err = 16'h64B2;
+        axi_read(32'hA5A58914, v); check("TB_WORD_RD_GAP_ERR RO inputs", v, 32'h000064B2);
         cnt_o_tb_word_rd_gap_err_rd = 0;
         axi_read(32'hA5A58914, v);
         repeat (2) @(posedge clk);
         check("o_tb_word_rd_gap_err_rd strobe", cnt_o_tb_word_rd_gap_err_rd, 1);
 
+        // ---- TB_WORD_STREAM
+        i_tb_word_stream = 32'h96C8DA19;
+        axi_read(32'hA5A58918, v); check("TB_WORD_STREAM RO inputs", v, 32'h96C8DA19);
+        cnt_o_tb_word_stream_rd = 0;
+        axi_read(32'hA5A58918, v);
+        repeat (2) @(posedge clk);
+        check("o_tb_word_stream_rd strobe", cnt_o_tb_word_stream_rd, 1);
+
         // ---- TB_ERR_RADDR
-        axi_write(32'hA5A58920, 32'h000000D8, 4'hF);
-        axi_read(32'hA5A58920, v); check("TB_ERR_RADDR RW write", v, 32'h000000D8);
-        check("o_tb_err_raddr", o_tb_err_raddr, 32'hD8);
-        axi_write(32'hA5A58920, 32'h000000F0, 4'h1);
-        axi_read(32'hA5A58920, v); check("TB_ERR_RADDR WSTRB lane 0", v, 32'h000000F0);
+        axi_write(32'hA5A58920, 32'h000000DA, 4'hF);
+        axi_read(32'hA5A58920, v); check("TB_ERR_RADDR RW write", v, 32'h000000DA);
+        check("o_tb_err_raddr", o_tb_err_raddr, 32'hDA);
+        axi_write(32'hA5A58920, 32'h00000008, 4'h1);
+        axi_read(32'hA5A58920, v); check("TB_ERR_RADDR WSTRB lane 0", v, 32'h00000008);
         cnt_o_tb_err_raddr_wr = 0;
-        axi_write(32'hA5A58920, 32'h000000F0, 4'hF);
+        axi_write(32'hA5A58920, 32'h00000008, 4'hF);
         repeat (2) @(posedge clk);
         check("o_tb_err_raddr_wr strobe", cnt_o_tb_err_raddr_wr, 1);
 
         // ---- TB_ERR_RD_TS_MSB
-        i_tb_err_rd_ts_msb = 32'h815A47C5;
-        axi_read(32'hA5A58924, v); check("TB_ERR_RD_TS_MSB RO inputs", v, 32'h815A47C5);
+        i_tb_err_rd_ts_msb = 32'h7AF027BC;
+        axi_read(32'hA5A58924, v); check("TB_ERR_RD_TS_MSB RO inputs", v, 32'h7AF027BC);
 
         // ---- TB_ERR_RD_TS_LSB
-        i_tb_err_rd_ts_lsb = 32'h64B2D2BC;
-        axi_read(32'hA5A58928, v); check("TB_ERR_RD_TS_LSB RO inputs", v, 32'h64B2D2BC);
+        i_tb_err_rd_ts_lsb = 32'h3E2434E3;
+        axi_read(32'hA5A58928, v); check("TB_ERR_RD_TS_LSB RO inputs", v, 32'h3E2434E3);
 
         // ---- TB_ERR_RD_INFO
-        i_tb_err_rd_info_code = 16'h96C8;
-        i_tb_err_rd_info_addr = 16'hDA71;
-        axi_read(32'hA5A5892C, v); check("TB_ERR_RD_INFO RO inputs", v, 32'hDA7196C8);
+        i_tb_err_rd_info_code = 16'hBE65;
+        i_tb_err_rd_info_addr = 16'hCC22;
+        axi_read(32'hA5A5892C, v); check("TB_ERR_RD_INFO RO inputs", v, 32'hCC22BE65);
 
         // ---- TB_ERR_RD_DATA
-        i_tb_err_rd_data = 32'h8D6AF57;
-        axi_read(32'hA5A58930, v); check("TB_ERR_RD_DATA RO inputs", v, 32'h08D6AF57);
+        i_tb_err_rd_data = 32'h677F6CBD;
+        axi_read(32'hA5A58930, v); check("TB_ERR_RD_DATA RO inputs", v, 32'h677F6CBD);
         cnt_o_tb_err_rd_data_rd = 0;
         axi_read(32'hA5A58930, v);
         repeat (2) @(posedge clk);
         check("o_tb_err_rd_data_rd strobe", cnt_o_tb_err_rd_data_rd, 1);
 
+        // ---- TB_ERR_STREAM
+        i_tb_err_stream = 32'h6A107B75;
+        axi_read(32'hA5A58934, v); check("TB_ERR_STREAM RO inputs", v, 32'h6A107B75);
+        cnt_o_tb_err_stream_rd = 0;
+        axi_read(32'hA5A58934, v);
+        repeat (2) @(posedge clk);
+        check("o_tb_err_stream_rd strobe", cnt_o_tb_err_stream_rd, 1);
+
         // ---- TB_BIT_RADDR
-        axi_write(32'hA5A58940, 32'h0000010F, 4'hF);
-        axi_read(32'hA5A58940, v); check("TB_BIT_RADDR RW write", v, 32'h0000010F);
-        check("o_tb_bit_raddr_bit_idx", o_tb_bit_raddr_bit_idx, 32'hF);
+        axi_write(32'hA5A58940, 32'h00000115, 4'hF);
+        axi_read(32'hA5A58940, v); check("TB_BIT_RADDR RW write", v, 32'h00000115);
+        check("o_tb_bit_raddr_bit_idx", o_tb_bit_raddr_bit_idx, 32'h15);
         check("o_tb_bit_raddr_word_idx", o_tb_bit_raddr_word_idx, 32'h1);
-        axi_write(32'hA5A58940, 32'h00000617, 4'h1);
-        axi_read(32'hA5A58940, v); check("TB_BIT_RADDR WSTRB lane 0", v, 32'h00000117);
+        axi_write(32'hA5A58940, 32'h0000040B, 4'h1);
+        axi_read(32'hA5A58940, v); check("TB_BIT_RADDR WSTRB lane 0", v, 32'h0000010B);
         cnt_o_tb_bit_raddr_wr = 0;
-        axi_write(32'hA5A58940, 32'h00000117, 4'hF);
+        axi_write(32'hA5A58940, 32'h0000010B, 4'hF);
         repeat (2) @(posedge clk);
         check("o_tb_bit_raddr_wr strobe", cnt_o_tb_bit_raddr_wr, 1);
 
         // ---- TB_BIT_RD_PULSE
-        i_tb_bit_rd_pulse_dur = 16'h677F;
-        i_tb_bit_rd_pulse_err = 16'h6A10;
-        axi_read(32'hA5A58944, v); check("TB_BIT_RD_PULSE RO inputs", v, 32'h6A10677F);
+        i_tb_bit_rd_pulse_dur = 16'hE1FA;
+        i_tb_bit_rd_pulse_err = 16'hB3FA;
+        axi_read(32'hA5A58944, v); check("TB_BIT_RD_PULSE RO inputs", v, 32'hB3FAE1FA);
 
         // ---- TB_BIT_RD_NULL
-        i_tb_bit_rd_null_dur = 16'hAA2C;
-        i_tb_bit_rd_null_err = 16'h2C4A;
-        axi_read(32'hA5A58948, v); check("TB_BIT_RD_NULL RO inputs", v, 32'h2C4AAA2C);
+        i_tb_bit_rd_null_dur = 16'hC69D;
+        i_tb_bit_rd_null_err = 16'hACAB;
+        axi_read(32'hA5A58948, v); check("TB_BIT_RD_NULL RO inputs", v, 32'hACABC69D);
         cnt_o_tb_bit_rd_null_rd = 0;
         axi_read(32'hA5A58948, v);
         repeat (2) @(posedge clk);
         check("o_tb_bit_rd_null_rd strobe", cnt_o_tb_bit_rd_null_rd, 1);
 
+        // ---- TB_BIT_STREAM
+        i_tb_bit_stream = 32'hBCFBB050;
+        axi_read(32'hA5A5894C, v); check("TB_BIT_STREAM RO inputs", v, 32'hBCFBB050);
+        cnt_o_tb_bit_stream_rd = 0;
+        axi_read(32'hA5A5894C, v);
+        repeat (2) @(posedge clk);
+        check("o_tb_bit_stream_rd strobe", cnt_o_tb_bit_stream_rd, 1);
+
         // ---- TB_CHK_CTRL
         axi_write(32'hA5A589C0, 32'h00000001, 4'hF);
         axi_read(32'hA5A589C0, v); check("TB_CHK_CTRL RW write", v, 32'h00000001);
         check("o_tb_chk_ctrl_enable", o_tb_chk_ctrl_enable, 32'h1);
-        axi_write(32'hA5A589C0, 32'h00000001, 4'h1);
-        axi_read(32'hA5A589C0, v); check("TB_CHK_CTRL WSTRB lane 0", v, 32'h00000001);
+        axi_write(32'hA5A589C0, 32'h00000000, 4'h1);
+        axi_read(32'hA5A589C0, v); check("TB_CHK_CTRL WSTRB lane 0", v, 32'h00000000);
         cnt_o_tb_chk_ctrl_clear = 0;
-        axi_write(32'hA5A589C0, 32'h00000003, 4'hF);
+        axi_write(32'hA5A589C0, 32'h00000002, 4'hF);
         repeat (3) @(posedge clk);
         check("o_tb_chk_ctrl_clear one pulse", cnt_o_tb_chk_ctrl_clear, 1);
         check("o_tb_chk_ctrl_clear value", last_o_tb_chk_ctrl_clear, 32'h1);
         check("o_tb_chk_ctrl_clear idle", o_tb_chk_ctrl_clear, 0);
 
         // ---- TB_CHK_TIMEOUT
-        axi_write(32'hA5A589C4, 32'hE1FAB9D7, 4'hF);
-        axi_read(32'hA5A589C4, v); check("TB_CHK_TIMEOUT RW write", v, 32'hE1FAB9D7);
-        check("o_tb_chk_timeout", o_tb_chk_timeout, 32'hE1FAB9D7);
-        axi_write(32'hA5A589C4, 32'hB3FA7AA7, 4'h1);
-        axi_read(32'hA5A589C4, v); check("TB_CHK_TIMEOUT WSTRB lane 0", v, 32'hE1FAB9A7);
+        axi_write(32'hA5A589C4, 32'h705FCA16, 4'hF);
+        axi_read(32'hA5A589C4, v); check("TB_CHK_TIMEOUT RW write", v, 32'h705FCA16);
+        check("o_tb_chk_timeout", o_tb_chk_timeout, 32'h705FCA16);
+        axi_write(32'hA5A589C4, 32'hA9EC0806, 4'h1);
+        axi_read(32'hA5A589C4, v); check("TB_CHK_TIMEOUT WSTRB lane 0", v, 32'h705FCA06);
 
         // ---- TB_CHK_OK_CNT
-        i_tb_chk_ok_cnt = 32'hC69D4BD8;
-        axi_read(32'hA5A589C8, v); check("TB_CHK_OK_CNT RO inputs", v, 32'hC69D4BD8);
+        i_tb_chk_ok_cnt = 32'h82283D15;
+        axi_read(32'hA5A589C8, v); check("TB_CHK_OK_CNT RO inputs", v, 32'h82283D15);
 
         // ---- TB_CHK_ERR_CNT
-        i_tb_chk_err_cnt = 32'hACAB1A6B;
-        axi_read(32'hA5A589CC, v); check("TB_CHK_ERR_CNT RO inputs", v, 32'hACAB1A6B);
+        i_tb_chk_err_cnt = 32'h1BA16215;
+        axi_read(32'hA5A589CC, v); check("TB_CHK_ERR_CNT RO inputs", v, 32'h1BA16215);
 
         // ---- TB_CHK_STATUS
-        i_tb_chk_status_fifo_level = 4'hB;
+        i_tb_chk_status_fifo_level = 4'hC;
         i_tb_chk_status_fifo_ovf = 1'h1;
-        axi_read(32'hA5A589D0, v); check("TB_CHK_STATUS RO inputs", v, 32'h0000001B);
+        axi_read(32'hA5A589D0, v); check("TB_CHK_STATUS RO inputs", v, 32'h0000001C);
 
         // ---- RX0_CTRL
         axi_write(32'hA5A5C000, 32'h00000003, 4'hF);
         axi_read(32'hA5A5C000, v); check("RX0_CTRL RW write", v, 32'h00000003);
         check("o_rx0_ctrl_enable", o_rx0_ctrl_enable, 32'h1);
         check("o_rx0_ctrl_freeze", o_rx0_ctrl_freeze, 32'h1);
-        axi_write(32'hA5A5C000, 32'h00000003, 4'h1);
-        axi_read(32'hA5A5C000, v); check("RX0_CTRL WSTRB lane 0", v, 32'h00000003);
+        axi_write(32'hA5A5C000, 32'h00000000, 4'h1);
+        axi_read(32'hA5A5C000, v); check("RX0_CTRL WSTRB lane 0", v, 32'h00000000);
         cnt_o_rx0_ctrl_clear = 0;
-        axi_write(32'hA5A5C000, 32'h00000007, 4'hF);
+        axi_write(32'hA5A5C000, 32'h00000004, 4'hF);
         repeat (3) @(posedge clk);
         check("o_rx0_ctrl_clear one pulse", cnt_o_rx0_ctrl_clear, 1);
         check("o_rx0_ctrl_clear value", last_o_rx0_ctrl_clear, 32'h1);
@@ -1006,202 +1098,230 @@ module tb;
         i_rx0_status_frozen = 1'h1;
         i_rx0_status_word_wrap = 1'h1;
         i_rx0_status_err_wrap = 1'h1;
-        i_rx0_status_act_cfg = 2'h2;
+        i_rx0_status_act_cfg = 2'h1;
         i_rx0_status_line_high = 1'h1;
         i_rx0_status_line_low = 1'h1;
         i_rx0_status_sync_wait = 1'h1;
-        axi_read(32'hA5A5C004, v); check("RX0_STATUS RO inputs", v, 32'h00007270);
+        axi_read(32'hA5A5C004, v); check("RX0_STATUS RO inputs", v, 32'h00007170);
 
         // ---- RX0_CFG
-        axi_write(32'hA5A5C008, 32'h00000001, 4'hF);
-        axi_read(32'hA5A5C008, v); check("RX0_CFG RW write", v, 32'h00000001);
-        check("o_rx0_cfg_sel", o_rx0_cfg_sel, 32'h1);
-        axi_write(32'hA5A5C008, 32'h00000002, 4'h1);
-        axi_read(32'hA5A5C008, v); check("RX0_CFG WSTRB lane 0", v, 32'h00000002);
+        axi_write(32'hA5A5C008, 32'h00000003, 4'hF);
+        axi_read(32'hA5A5C008, v); check("RX0_CFG RW write", v, 32'h00000003);
+        check("o_rx0_cfg_sel", o_rx0_cfg_sel, 32'h3);
+        axi_write(32'hA5A5C008, 32'h00000003, 4'h1);
+        axi_read(32'hA5A5C008, v); check("RX0_CFG WSTRB lane 0", v, 32'h00000003);
         cnt_o_rx0_cfg_apply = 0;
-        axi_write(32'hA5A5C008, 32'h00000012, 4'hF);
+        axi_write(32'hA5A5C008, 32'h00000013, 4'hF);
         repeat (3) @(posedge clk);
         check("o_rx0_cfg_apply one pulse", cnt_o_rx0_cfg_apply, 1);
         check("o_rx0_cfg_apply value", last_o_rx0_cfg_apply, 32'h1);
         check("o_rx0_cfg_apply idle", o_rx0_cfg_apply, 0);
 
         // ---- RX0_CUST_PULSE
-        axi_write(32'hA5A5C040, 32'h78250792, 4'hF);
-        axi_read(32'hA5A5C040, v); check("RX0_CUST_PULSE RW write", v, 32'h78250792);
-        check("o_rx0_cust_pulse_min", o_rx0_cust_pulse_min, 32'h792);
-        check("o_rx0_cust_pulse_max", o_rx0_cust_pulse_max, 32'h7825);
-        axi_write(32'hA5A5C040, 32'h4EFB0B21, 4'h1);
-        axi_read(32'hA5A5C040, v); check("RX0_CUST_PULSE WSTRB lane 0", v, 32'h78250721);
+        axi_write(32'hA5A5C040, 32'h97DA9D64, 4'hF);
+        axi_read(32'hA5A5C040, v); check("RX0_CUST_PULSE RW write", v, 32'h97DA9D64);
+        check("o_rx0_cust_pulse_min", o_rx0_cust_pulse_min, 32'h9D64);
+        check("o_rx0_cust_pulse_max", o_rx0_cust_pulse_max, 32'h97DA);
+        axi_write(32'hA5A5C040, 32'h64C29403, 4'h1);
+        axi_read(32'hA5A5C040, v); check("RX0_CUST_PULSE WSTRB lane 0", v, 32'h97DA9D03);
 
         // ---- RX0_CUST_BIT
-        axi_write(32'hA5A5C044, 32'hD92AB410, 4'hF);
-        axi_read(32'hA5A5C044, v); check("RX0_CUST_BIT RW write", v, 32'hD92AB410);
-        check("o_rx0_cust_bit_min", o_rx0_cust_bit_min, 32'hB410);
-        check("o_rx0_cust_bit_max", o_rx0_cust_bit_max, 32'hD92A);
-        axi_write(32'hA5A5C044, 32'h9D64FBB2, 4'h1);
-        axi_read(32'hA5A5C044, v); check("RX0_CUST_BIT WSTRB lane 0", v, 32'hD92AB4B2);
+        axi_write(32'hA5A5C044, 32'h2B9CA5AC, 4'hF);
+        axi_read(32'hA5A5C044, v); check("RX0_CUST_BIT RW write", v, 32'h2B9CA5AC);
+        check("o_rx0_cust_bit_min", o_rx0_cust_bit_min, 32'hA5AC);
+        check("o_rx0_cust_bit_max", o_rx0_cust_bit_max, 32'h2B9C);
+        axi_write(32'hA5A5C044, 32'h80922B28, 4'h1);
+        axi_read(32'hA5A5C044, v); check("RX0_CUST_BIT WSTRB lane 0", v, 32'h2B9CA528);
 
         // ---- RX0_CUST_NOISE
-        axi_write(32'hA5A5C048, 32'h940397DA, 4'hF);
-        axi_read(32'hA5A5C048, v); check("RX0_CUST_NOISE RW write", v, 32'h940397DA);
-        check("o_rx0_cust_noise_pulse_err", o_rx0_cust_noise_pulse_err, 32'h97DA);
-        check("o_rx0_cust_noise_null_err", o_rx0_cust_noise_null_err, 32'h9403);
-        axi_write(32'hA5A5C048, 32'hA5AC64C2, 4'h1);
-        axi_read(32'hA5A5C048, v); check("RX0_CUST_NOISE WSTRB lane 0", v, 32'h940397C2);
+        axi_write(32'hA5A5C048, 32'hFB693A18, 4'hF);
+        axi_read(32'hA5A5C048, v); check("RX0_CUST_NOISE RW write", v, 32'hFB693A18);
+        check("o_rx0_cust_noise_pulse_err", o_rx0_cust_noise_pulse_err, 32'h3A18);
+        check("o_rx0_cust_noise_null_err", o_rx0_cust_noise_null_err, 32'hFB69);
+        axi_write(32'hA5A5C048, 32'hC5410326, 4'h1);
+        axi_read(32'hA5A5C048, v); check("RX0_CUST_NOISE WSTRB lane 0", v, 32'hFB693A26);
 
         // ---- RX0_CUST_FILTER
-        axi_write(32'hA5A5C04C, 32'h2B282B9C, 4'hF);
-        axi_read(32'hA5A5C04C, v); check("RX0_CUST_FILTER RW write", v, 32'h2B282B9C);
-        check("o_rx0_cust_filter_glitch_size", o_rx0_cust_filter_glitch_size, 32'h2B9C);
-        check("o_rx0_cust_filter_gap_err", o_rx0_cust_filter_gap_err, 32'h2B28);
-        axi_write(32'hA5A5C04C, 32'h3A188092, 4'h1);
-        axi_read(32'hA5A5C04C, v); check("RX0_CUST_FILTER WSTRB lane 0", v, 32'h2B282B92);
+        axi_write(32'hA5A5C04C, 32'h8A243313, 4'hF);
+        axi_read(32'hA5A5C04C, v); check("RX0_CUST_FILTER RW write", v, 32'h8A243313);
+        check("o_rx0_cust_filter_glitch_size", o_rx0_cust_filter_glitch_size, 32'h3313);
+        check("o_rx0_cust_filter_gap_err", o_rx0_cust_filter_gap_err, 32'h8A24);
+        axi_write(32'hA5A5C04C, 32'hDC3BEB8A, 4'h1);
+        axi_read(32'hA5A5C04C, v); check("RX0_CUST_FILTER WSTRB lane 0", v, 32'h8A24338A);
 
         // ---- RX0_CUST_PARITY
-        axi_write(32'hA5A5C050, 32'h00000003, 4'hF);
-        axi_read(32'hA5A5C050, v); check("RX0_CUST_PARITY RW write", v, 32'h00000003);
-        check("o_rx0_cust_parity", o_rx0_cust_parity, 32'h3);
+        axi_write(32'hA5A5C050, 32'h00000002, 4'hF);
+        axi_read(32'hA5A5C050, v); check("RX0_CUST_PARITY RW write", v, 32'h00000002);
+        check("o_rx0_cust_parity", o_rx0_cust_parity, 32'h2);
         axi_write(32'hA5A5C050, 32'h00000000, 4'h1);
         axi_read(32'hA5A5C050, v); check("RX0_CUST_PARITY WSTRB lane 0", v, 32'h00000000);
 
         // ---- RX0_ACT_PULSE
-        i_rx0_act_pulse_min = 16'hC541;
-        i_rx0_act_pulse_max = 16'h3313;
-        axi_read(32'hA5A5C060, v); check("RX0_ACT_PULSE RO inputs", v, 32'h3313C541);
+        i_rx0_act_pulse_min = 16'h678A;
+        i_rx0_act_pulse_max = 16'h8386;
+        axi_read(32'hA5A5C060, v); check("RX0_ACT_PULSE RO inputs", v, 32'h8386678A);
 
         // ---- RX0_ACT_BIT
-        i_rx0_act_bit_min = 16'h8A24;
-        i_rx0_act_bit_max = 16'hEB8A;
-        axi_read(32'hA5A5C064, v); check("RX0_ACT_BIT RO inputs", v, 32'hEB8A8A24);
+        i_rx0_act_bit_min = 16'h5804;
+        i_rx0_act_bit_max = 16'hF3D4;
+        axi_read(32'hA5A5C064, v); check("RX0_ACT_BIT RO inputs", v, 32'hF3D45804);
 
         // ---- RX0_ACT_NOISE
-        i_rx0_act_noise_pulse_err = 16'hDC3B;
-        i_rx0_act_noise_null_err = 16'h8C5F;
-        axi_read(32'hA5A5C068, v); check("RX0_ACT_NOISE RO inputs", v, 32'h8C5FDC3B);
+        i_rx0_act_noise_pulse_err = 16'hD8F3;
+        i_rx0_act_noise_null_err = 16'h93EA;
+        axi_read(32'hA5A5C068, v); check("RX0_ACT_NOISE RO inputs", v, 32'h93EAD8F3);
 
         // ---- RX0_ACT_FILTER
-        i_rx0_act_filter_glitch_size = 16'h3B6F;
-        i_rx0_act_filter_gap_err = 16'h678A;
-        axi_read(32'hA5A5C06C, v); check("RX0_ACT_FILTER RO inputs", v, 32'h678A3B6F);
+        i_rx0_act_filter_glitch_size = 16'h5A70;
+        i_rx0_act_filter_gap_err = 16'h7589;
+        axi_read(32'hA5A5C06C, v); check("RX0_ACT_FILTER RO inputs", v, 32'h75895A70);
 
         // ---- RX0_ACT_PARITY
-        i_rx0_act_parity = 2'h2;
-        axi_read(32'hA5A5C070, v); check("RX0_ACT_PARITY RO inputs", v, 32'h00000002);
+        i_rx0_act_parity = 2'h3;
+        axi_read(32'hA5A5C070, v); check("RX0_ACT_PARITY RO inputs", v, 32'h00000003);
 
         // ---- RX0_WORD_CNT
-        i_rx0_word_cnt = 32'h5804F922;
-        axi_read(32'hA5A5C0E0, v); check("RX0_WORD_CNT RO inputs", v, 32'h5804F922);
+        i_rx0_word_cnt = 32'h44EF7FEB;
+        axi_read(32'hA5A5C0E0, v); check("RX0_WORD_CNT RO inputs", v, 32'h44EF7FEB);
 
         // ---- RX0_ERR_CNT
-        i_rx0_err_cnt = 32'hF3D4E711;
-        axi_read(32'hA5A5C0E4, v); check("RX0_ERR_CNT RO inputs", v, 32'hF3D4E711);
+        i_rx0_err_cnt = 32'hA8C24D42;
+        axi_read(32'hA5A5C0E4, v); check("RX0_ERR_CNT RO inputs", v, 32'hA8C24D42);
 
         // ---- RX0_DROP_CNT
-        i_rx0_drop_cnt = 32'hD8F33418;
-        axi_read(32'hA5A5C0E8, v); check("RX0_DROP_CNT RO inputs", v, 32'hD8F33418);
+        i_rx0_drop_cnt = 32'h8C497C68;
+        axi_read(32'hA5A5C0E8, v); check("RX0_DROP_CNT RO inputs", v, 32'h8C497C68);
 
         // ---- RX0_LAST_WORD
-        i_rx0_last_word = 32'h93EA5C4E;
-        axi_read(32'hA5A5C0EC, v); check("RX0_LAST_WORD RO inputs", v, 32'h93EA5C4E);
+        i_rx0_last_word_label_val = 8'h9B;
+        i_rx0_last_word_sdi = 2'h3;
+        i_rx0_last_word_data = 19'h5D5CF;
+        i_rx0_last_word_ssm = 2'h1;
+        i_rx0_last_word_parity = 1'h1;
+        axi_read(32'hA5A5C0EC, v); check("RX0_LAST_WORD RO inputs", v, 32'hB7573F9B);
 
         // ---- RX0_WORD_RADDR
-        axi_write(32'hA5A5C100, 32'h0000005A, 4'hF);
-        axi_read(32'hA5A5C100, v); check("RX0_WORD_RADDR RW write", v, 32'h0000005A);
-        check("o_rx0_word_raddr", o_rx0_word_raddr, 32'h5A);
-        axi_write(32'hA5A5C100, 32'h00000075, 4'h1);
-        axi_read(32'hA5A5C100, v); check("RX0_WORD_RADDR WSTRB lane 0", v, 32'h00000075);
+        axi_write(32'hA5A5C100, 32'h000000C8, 4'hF);
+        axi_read(32'hA5A5C100, v); check("RX0_WORD_RADDR RW write", v, 32'h000000C8);
+        check("o_rx0_word_raddr", o_rx0_word_raddr, 32'hC8);
+        axi_write(32'hA5A5C100, 32'h000000DB, 4'h1);
+        axi_read(32'hA5A5C100, v); check("RX0_WORD_RADDR WSTRB lane 0", v, 32'h000000DB);
         cnt_o_rx0_word_raddr_wr = 0;
-        axi_write(32'hA5A5C100, 32'h00000075, 4'hF);
+        axi_write(32'hA5A5C100, 32'h000000DB, 4'hF);
         repeat (2) @(posedge clk);
         check("o_rx0_word_raddr_wr strobe", cnt_o_rx0_word_raddr_wr, 1);
 
         // ---- RX0_WORD_RD_TS_MSB
-        i_rx0_word_rd_ts_msb = 32'hE8E5B461;
-        axi_read(32'hA5A5C104, v); check("RX0_WORD_RD_TS_MSB RO inputs", v, 32'hE8E5B461);
+        i_rx0_word_rd_ts_msb = 32'hD20B5D59;
+        axi_read(32'hA5A5C104, v); check("RX0_WORD_RD_TS_MSB RO inputs", v, 32'hD20B5D59);
 
         // ---- RX0_WORD_RD_TS_LSB
-        i_rx0_word_rd_ts_lsb = 32'h44EF7FEB;
-        axi_read(32'hA5A5C108, v); check("RX0_WORD_RD_TS_LSB RO inputs", v, 32'h44EF7FEB);
+        i_rx0_word_rd_ts_lsb = 32'hF463B337;
+        axi_read(32'hA5A5C108, v); check("RX0_WORD_RD_TS_LSB RO inputs", v, 32'hF463B337);
 
         // ---- RX0_WORD_RD_DATA
-        i_rx0_word_rd_data = 32'hA8C24D42;
-        axi_read(32'hA5A5C10C, v); check("RX0_WORD_RD_DATA RO inputs", v, 32'hA8C24D42);
+        i_rx0_word_rd_data = 32'hE2DCAA37;
+        axi_read(32'hA5A5C10C, v); check("RX0_WORD_RD_DATA RO inputs", v, 32'hE2DCAA37);
 
         // ---- RX0_WORD_RD_GAP
-        i_rx0_word_rd_gap = 32'h8C497C68;
-        axi_read(32'hA5A5C110, v); check("RX0_WORD_RD_GAP RO inputs", v, 32'h8C497C68);
+        i_rx0_word_rd_gap = 32'hF03EDCA7;
+        axi_read(32'hA5A5C110, v); check("RX0_WORD_RD_GAP RO inputs", v, 32'hF03EDCA7);
 
         // ---- RX0_WORD_RD_GAP_ERR
-        i_rx0_word_rd_gap_err = 16'h9BE3;
-        axi_read(32'hA5A5C114, v); check("RX0_WORD_RD_GAP_ERR RO inputs", v, 32'h00009BE3);
+        i_rx0_word_rd_gap_err = 16'hBD91;
+        axi_read(32'hA5A5C114, v); check("RX0_WORD_RD_GAP_ERR RO inputs", v, 32'h0000BD91);
         cnt_o_rx0_word_rd_gap_err_rd = 0;
         axi_read(32'hA5A5C114, v);
         repeat (2) @(posedge clk);
         check("o_rx0_word_rd_gap_err_rd strobe", cnt_o_rx0_word_rd_gap_err_rd, 1);
 
+        // ---- RX0_WORD_STREAM
+        i_rx0_word_stream = 32'h83333218;
+        axi_read(32'hA5A5C118, v); check("RX0_WORD_STREAM RO inputs", v, 32'h83333218);
+        cnt_o_rx0_word_stream_rd = 0;
+        axi_read(32'hA5A5C118, v);
+        repeat (2) @(posedge clk);
+        check("o_rx0_word_stream_rd strobe", cnt_o_rx0_word_stream_rd, 1);
+
         // ---- RX0_ERR_RADDR
-        axi_write(32'hA5A5C120, 32'h000000F5, 4'hF);
-        axi_read(32'hA5A5C120, v); check("RX0_ERR_RADDR RW write", v, 32'h000000F5);
-        check("o_rx0_err_raddr", o_rx0_err_raddr, 32'hF5);
-        axi_write(32'hA5A5C120, 32'h000000BA, 4'h1);
-        axi_read(32'hA5A5C120, v); check("RX0_ERR_RADDR WSTRB lane 0", v, 32'h000000BA);
+        axi_write(32'hA5A5C120, 32'h000000CF, 4'hF);
+        axi_read(32'hA5A5C120, v); check("RX0_ERR_RADDR RW write", v, 32'h000000CF);
+        check("o_rx0_err_raddr", o_rx0_err_raddr, 32'hCF);
+        axi_write(32'hA5A5C120, 32'h00000021, 4'h1);
+        axi_read(32'hA5A5C120, v); check("RX0_ERR_RADDR WSTRB lane 0", v, 32'h00000021);
         cnt_o_rx0_err_raddr_wr = 0;
-        axi_write(32'hA5A5C120, 32'h000000BA, 4'hF);
+        axi_write(32'hA5A5C120, 32'h00000021, 4'hF);
         repeat (2) @(posedge clk);
         check("o_rx0_err_raddr_wr strobe", cnt_o_rx0_err_raddr_wr, 1);
 
         // ---- RX0_ERR_RD_TS_MSB
-        i_rx0_err_rd_ts_msb = 32'h1762741;
-        axi_read(32'hA5A5C124, v); check("RX0_ERR_RD_TS_MSB RO inputs", v, 32'h01762741);
+        i_rx0_err_rd_ts_msb = 32'h84C81999;
+        axi_read(32'hA5A5C124, v); check("RX0_ERR_RD_TS_MSB RO inputs", v, 32'h84C81999);
 
         // ---- RX0_ERR_RD_TS_LSB
-        i_rx0_err_rd_ts_lsb = 32'h62397BC7;
-        axi_read(32'hA5A5C128, v); check("RX0_ERR_RD_TS_LSB RO inputs", v, 32'h62397BC7);
+        i_rx0_err_rd_ts_lsb = 32'hC7038069;
+        axi_read(32'hA5A5C128, v); check("RX0_ERR_RD_TS_LSB RO inputs", v, 32'hC7038069);
 
         // ---- RX0_ERR_RD_INFO
-        i_rx0_err_rd_info_code = 16'hC89D;
-        i_rx0_err_rd_info_addr = 16'hDB61;
-        axi_read(32'hA5A5C12C, v); check("RX0_ERR_RD_INFO RO inputs", v, 32'hDB61C89D);
+        i_rx0_err_rd_info_code = 16'h8FB5;
+        i_rx0_err_rd_info_addr = 16'h349A;
+        axi_read(32'hA5A5C12C, v); check("RX0_ERR_RD_INFO RO inputs", v, 32'h349A8FB5);
 
         // ---- RX0_ERR_RD_DATA
-        i_rx0_err_rd_data = 32'hD20B5D59;
-        axi_read(32'hA5A5C130, v); check("RX0_ERR_RD_DATA RO inputs", v, 32'hD20B5D59);
+        i_rx0_err_rd_data = 32'h6D14475B;
+        axi_read(32'hA5A5C130, v); check("RX0_ERR_RD_DATA RO inputs", v, 32'h6D14475B);
         cnt_o_rx0_err_rd_data_rd = 0;
         axi_read(32'hA5A5C130, v);
         repeat (2) @(posedge clk);
         check("o_rx0_err_rd_data_rd strobe", cnt_o_rx0_err_rd_data_rd, 1);
 
+        // ---- RX0_ERR_STREAM
+        i_rx0_err_stream = 32'hF320CD57;
+        axi_read(32'hA5A5C134, v); check("RX0_ERR_STREAM RO inputs", v, 32'hF320CD57);
+        cnt_o_rx0_err_stream_rd = 0;
+        axi_read(32'hA5A5C134, v);
+        repeat (2) @(posedge clk);
+        check("o_rx0_err_stream_rd strobe", cnt_o_rx0_err_stream_rd, 1);
+
         // ---- RX0_BIT_RADDR
-        axi_write(32'hA5A5C140, 32'h0000071E, 4'hF);
-        axi_read(32'hA5A5C140, v); check("RX0_BIT_RADDR RW write", v, 32'h0000071E);
-        check("o_rx0_bit_raddr_bit_idx", o_rx0_bit_raddr_bit_idx, 32'h1E);
-        check("o_rx0_bit_raddr_word_idx", o_rx0_bit_raddr_word_idx, 32'h7);
-        axi_write(32'hA5A5C140, 32'h0000051E, 4'h1);
-        axi_read(32'hA5A5C140, v); check("RX0_BIT_RADDR WSTRB lane 0", v, 32'h0000071E);
+        axi_write(32'hA5A5C140, 32'h00000301, 4'hF);
+        axi_read(32'hA5A5C140, v); check("RX0_BIT_RADDR RW write", v, 32'h00000301);
+        check("o_rx0_bit_raddr_bit_idx", o_rx0_bit_raddr_bit_idx, 32'h1);
+        check("o_rx0_bit_raddr_word_idx", o_rx0_bit_raddr_word_idx, 32'h3);
+        axi_write(32'hA5A5C140, 32'h0000021B, 4'h1);
+        axi_read(32'hA5A5C140, v); check("RX0_BIT_RADDR WSTRB lane 0", v, 32'h0000031B);
         cnt_o_rx0_bit_raddr_wr = 0;
-        axi_write(32'hA5A5C140, 32'h0000071E, 4'hF);
+        axi_write(32'hA5A5C140, 32'h0000031B, 4'hF);
         repeat (2) @(posedge clk);
         check("o_rx0_bit_raddr_wr strobe", cnt_o_rx0_bit_raddr_wr, 1);
 
         // ---- RX0_BIT_RD_PULSE
-        i_rx0_bit_rd_pulse_dur = 16'h8333;
-        i_rx0_bit_rd_pulse_err = 16'hCF23;
-        axi_read(32'hA5A5C144, v); check("RX0_BIT_RD_PULSE RO inputs", v, 32'hCF238333);
+        i_rx0_bit_rd_pulse_dur = 16'h91EB;
+        i_rx0_bit_rd_pulse_err = 16'h8DED;
+        axi_read(32'hA5A5C144, v); check("RX0_BIT_RD_PULSE RO inputs", v, 32'h8DED91EB);
 
         // ---- RX0_BIT_RD_NULL
-        i_rx0_bit_rd_null_dur = 16'h2116;
-        i_rx0_bit_rd_null_err = 16'h84C8;
-        axi_read(32'hA5A5C148, v); check("RX0_BIT_RD_NULL RO inputs", v, 32'h84C82116);
+        i_rx0_bit_rd_null_dur = 16'h3328;
+        i_rx0_bit_rd_null_err = 16'hF0E6;
+        axi_read(32'hA5A5C148, v); check("RX0_BIT_RD_NULL RO inputs", v, 32'hF0E63328);
         cnt_o_rx0_bit_rd_null_rd = 0;
         axi_read(32'hA5A5C148, v);
         repeat (2) @(posedge clk);
         check("o_rx0_bit_rd_null_rd strobe", cnt_o_rx0_bit_rd_null_rd, 1);
 
+        // ---- RX0_BIT_STREAM
+        i_rx0_bit_stream = 32'h81355C53;
+        axi_read(32'hA5A5C14C, v); check("RX0_BIT_STREAM RO inputs", v, 32'h81355C53);
+        cnt_o_rx0_bit_stream_rd = 0;
+        axi_read(32'hA5A5C14C, v);
+        repeat (2) @(posedge clk);
+        check("o_rx0_bit_stream_rd strobe", cnt_o_rx0_bit_stream_rd, 1);
+
         // Unused offset reads 0
         axi_read(32'hA5A58014, v); check("unused offset 0x14", v, 0);
         // Final read-back of every register
         axi_read(32'hA5A58000, v); check("IP_ID final", v, 32'h41343239);
-        axi_read(32'hA5A58004, v); check("IP_VERSION final", v, 32'h00020100);
+        axi_read(32'hA5A58004, v); check("IP_VERSION final", v, 32'h00020200);
         axi_read(32'hA5A58008, v); check("CAPS final", v, 32'h00000B01);
         axi_read(32'hA5A5800C, v); check("CAPS_MEM final", v, 32'h00030808);
         axi_read(32'hA5A58010, v); check("CLK_HZ final", v, 32'h02FAF080);
@@ -1243,57 +1363,63 @@ module tb;
         axi_read(32'hA5A588E0, v); check("TB_WORD_CNT final", v, 32'h81F9C1F6);
         axi_read(32'hA5A588E4, v); check("TB_ERR_CNT final", v, 32'hD47D380D);
         axi_read(32'hA5A588E8, v); check("TB_DROP_CNT final", v, 32'hE901E35C);
-        axi_read(32'hA5A588EC, v); check("TB_LAST_WORD final", v, 32'hAB99254A);
-        axi_read(32'hA5A58900, v); check("TB_WORD_RADDR final", v, 32'h0000004D);
-        axi_read(32'hA5A58904, v); check("TB_WORD_RD_TS_MSB final", v, 32'h48BEAB13);
-        axi_read(32'hA5A58908, v); check("TB_WORD_RD_TS_LSB final", v, 32'h966BAEA1);
-        axi_read(32'hA5A5890C, v); check("TB_WORD_RD_DATA final", v, 32'hF9341C68);
-        axi_read(32'hA5A58910, v); check("TB_WORD_RD_GAP final", v, 32'hE1EA24C4);
-        axi_read(32'hA5A58914, v); check("TB_WORD_RD_GAP_ERR final", v, 32'h00007FD6);
-        axi_read(32'hA5A58920, v); check("TB_ERR_RADDR final", v, 32'h000000F0);
-        axi_read(32'hA5A58924, v); check("TB_ERR_RD_TS_MSB final", v, 32'h815A47C5);
-        axi_read(32'hA5A58928, v); check("TB_ERR_RD_TS_LSB final", v, 32'h64B2D2BC);
-        axi_read(32'hA5A5892C, v); check("TB_ERR_RD_INFO final", v, 32'hDA7196C8);
-        axi_read(32'hA5A58930, v); check("TB_ERR_RD_DATA final", v, 32'h08D6AF57);
-        axi_read(32'hA5A58940, v); check("TB_BIT_RADDR final", v, 32'h00000117);
-        axi_read(32'hA5A58944, v); check("TB_BIT_RD_PULSE final", v, 32'h6A10677F);
-        axi_read(32'hA5A58948, v); check("TB_BIT_RD_NULL final", v, 32'h2C4AAA2C);
-        axi_read(32'hA5A589C0, v); check("TB_CHK_CTRL final", v, 32'h00000001);
-        axi_read(32'hA5A589C4, v); check("TB_CHK_TIMEOUT final", v, 32'hE1FAB9A7);
-        axi_read(32'hA5A589C8, v); check("TB_CHK_OK_CNT final", v, 32'hC69D4BD8);
-        axi_read(32'hA5A589CC, v); check("TB_CHK_ERR_CNT final", v, 32'hACAB1A6B);
-        axi_read(32'hA5A589D0, v); check("TB_CHK_STATUS final", v, 32'h0000001B);
-        axi_read(32'hA5A5C000, v); check("RX0_CTRL final", v, 32'h00000003);
-        axi_read(32'hA5A5C004, v); check("RX0_STATUS final", v, 32'h00007270);
-        axi_read(32'hA5A5C008, v); check("RX0_CFG final", v, 32'h00000002);
-        axi_read(32'hA5A5C040, v); check("RX0_CUST_PULSE final", v, 32'h78250721);
-        axi_read(32'hA5A5C044, v); check("RX0_CUST_BIT final", v, 32'hD92AB4B2);
-        axi_read(32'hA5A5C048, v); check("RX0_CUST_NOISE final", v, 32'h940397C2);
-        axi_read(32'hA5A5C04C, v); check("RX0_CUST_FILTER final", v, 32'h2B282B92);
+        axi_read(32'hA5A588EC, v); check("TB_LAST_WORD final", v, 32'hA9B531AB);
+        axi_read(32'hA5A58900, v); check("TB_WORD_RADDR final", v, 32'h000000E1);
+        axi_read(32'hA5A58904, v); check("TB_WORD_RD_TS_MSB final", v, 32'h7FD63116);
+        axi_read(32'hA5A58908, v); check("TB_WORD_RD_TS_LSB final", v, 32'hD8A064DF);
+        axi_read(32'hA5A5890C, v); check("TB_WORD_RD_DATA final", v, 32'hF0DFB4A5);
+        axi_read(32'hA5A58910, v); check("TB_WORD_RD_GAP final", v, 32'h815A47C5);
+        axi_read(32'hA5A58914, v); check("TB_WORD_RD_GAP_ERR final", v, 32'h000064B2);
+        axi_read(32'hA5A58918, v); check("TB_WORD_STREAM final", v, 32'h96C8DA19);
+        axi_read(32'hA5A58920, v); check("TB_ERR_RADDR final", v, 32'h00000008);
+        axi_read(32'hA5A58924, v); check("TB_ERR_RD_TS_MSB final", v, 32'h7AF027BC);
+        axi_read(32'hA5A58928, v); check("TB_ERR_RD_TS_LSB final", v, 32'h3E2434E3);
+        axi_read(32'hA5A5892C, v); check("TB_ERR_RD_INFO final", v, 32'hCC22BE65);
+        axi_read(32'hA5A58930, v); check("TB_ERR_RD_DATA final", v, 32'h677F6CBD);
+        axi_read(32'hA5A58934, v); check("TB_ERR_STREAM final", v, 32'h6A107B75);
+        axi_read(32'hA5A58940, v); check("TB_BIT_RADDR final", v, 32'h0000010B);
+        axi_read(32'hA5A58944, v); check("TB_BIT_RD_PULSE final", v, 32'hB3FAE1FA);
+        axi_read(32'hA5A58948, v); check("TB_BIT_RD_NULL final", v, 32'hACABC69D);
+        axi_read(32'hA5A5894C, v); check("TB_BIT_STREAM final", v, 32'hBCFBB050);
+        axi_read(32'hA5A589C0, v); check("TB_CHK_CTRL final", v, 32'h00000000);
+        axi_read(32'hA5A589C4, v); check("TB_CHK_TIMEOUT final", v, 32'h705FCA06);
+        axi_read(32'hA5A589C8, v); check("TB_CHK_OK_CNT final", v, 32'h82283D15);
+        axi_read(32'hA5A589CC, v); check("TB_CHK_ERR_CNT final", v, 32'h1BA16215);
+        axi_read(32'hA5A589D0, v); check("TB_CHK_STATUS final", v, 32'h0000001C);
+        axi_read(32'hA5A5C000, v); check("RX0_CTRL final", v, 32'h00000000);
+        axi_read(32'hA5A5C004, v); check("RX0_STATUS final", v, 32'h00007170);
+        axi_read(32'hA5A5C008, v); check("RX0_CFG final", v, 32'h00000003);
+        axi_read(32'hA5A5C040, v); check("RX0_CUST_PULSE final", v, 32'h97DA9D03);
+        axi_read(32'hA5A5C044, v); check("RX0_CUST_BIT final", v, 32'h2B9CA528);
+        axi_read(32'hA5A5C048, v); check("RX0_CUST_NOISE final", v, 32'hFB693A26);
+        axi_read(32'hA5A5C04C, v); check("RX0_CUST_FILTER final", v, 32'h8A24338A);
         axi_read(32'hA5A5C050, v); check("RX0_CUST_PARITY final", v, 32'h00000000);
-        axi_read(32'hA5A5C060, v); check("RX0_ACT_PULSE final", v, 32'h3313C541);
-        axi_read(32'hA5A5C064, v); check("RX0_ACT_BIT final", v, 32'hEB8A8A24);
-        axi_read(32'hA5A5C068, v); check("RX0_ACT_NOISE final", v, 32'h8C5FDC3B);
-        axi_read(32'hA5A5C06C, v); check("RX0_ACT_FILTER final", v, 32'h678A3B6F);
-        axi_read(32'hA5A5C070, v); check("RX0_ACT_PARITY final", v, 32'h00000002);
-        axi_read(32'hA5A5C0E0, v); check("RX0_WORD_CNT final", v, 32'h5804F922);
-        axi_read(32'hA5A5C0E4, v); check("RX0_ERR_CNT final", v, 32'hF3D4E711);
-        axi_read(32'hA5A5C0E8, v); check("RX0_DROP_CNT final", v, 32'hD8F33418);
-        axi_read(32'hA5A5C0EC, v); check("RX0_LAST_WORD final", v, 32'h93EA5C4E);
-        axi_read(32'hA5A5C100, v); check("RX0_WORD_RADDR final", v, 32'h00000075);
-        axi_read(32'hA5A5C104, v); check("RX0_WORD_RD_TS_MSB final", v, 32'hE8E5B461);
-        axi_read(32'hA5A5C108, v); check("RX0_WORD_RD_TS_LSB final", v, 32'h44EF7FEB);
-        axi_read(32'hA5A5C10C, v); check("RX0_WORD_RD_DATA final", v, 32'hA8C24D42);
-        axi_read(32'hA5A5C110, v); check("RX0_WORD_RD_GAP final", v, 32'h8C497C68);
-        axi_read(32'hA5A5C114, v); check("RX0_WORD_RD_GAP_ERR final", v, 32'h00009BE3);
-        axi_read(32'hA5A5C120, v); check("RX0_ERR_RADDR final", v, 32'h000000BA);
-        axi_read(32'hA5A5C124, v); check("RX0_ERR_RD_TS_MSB final", v, 32'h01762741);
-        axi_read(32'hA5A5C128, v); check("RX0_ERR_RD_TS_LSB final", v, 32'h62397BC7);
-        axi_read(32'hA5A5C12C, v); check("RX0_ERR_RD_INFO final", v, 32'hDB61C89D);
-        axi_read(32'hA5A5C130, v); check("RX0_ERR_RD_DATA final", v, 32'hD20B5D59);
-        axi_read(32'hA5A5C140, v); check("RX0_BIT_RADDR final", v, 32'h0000071E);
-        axi_read(32'hA5A5C144, v); check("RX0_BIT_RD_PULSE final", v, 32'hCF238333);
-        axi_read(32'hA5A5C148, v); check("RX0_BIT_RD_NULL final", v, 32'h84C82116);
+        axi_read(32'hA5A5C060, v); check("RX0_ACT_PULSE final", v, 32'h8386678A);
+        axi_read(32'hA5A5C064, v); check("RX0_ACT_BIT final", v, 32'hF3D45804);
+        axi_read(32'hA5A5C068, v); check("RX0_ACT_NOISE final", v, 32'h93EAD8F3);
+        axi_read(32'hA5A5C06C, v); check("RX0_ACT_FILTER final", v, 32'h75895A70);
+        axi_read(32'hA5A5C070, v); check("RX0_ACT_PARITY final", v, 32'h00000003);
+        axi_read(32'hA5A5C0E0, v); check("RX0_WORD_CNT final", v, 32'h44EF7FEB);
+        axi_read(32'hA5A5C0E4, v); check("RX0_ERR_CNT final", v, 32'hA8C24D42);
+        axi_read(32'hA5A5C0E8, v); check("RX0_DROP_CNT final", v, 32'h8C497C68);
+        axi_read(32'hA5A5C0EC, v); check("RX0_LAST_WORD final", v, 32'hB7573F9B);
+        axi_read(32'hA5A5C100, v); check("RX0_WORD_RADDR final", v, 32'h000000DB);
+        axi_read(32'hA5A5C104, v); check("RX0_WORD_RD_TS_MSB final", v, 32'hD20B5D59);
+        axi_read(32'hA5A5C108, v); check("RX0_WORD_RD_TS_LSB final", v, 32'hF463B337);
+        axi_read(32'hA5A5C10C, v); check("RX0_WORD_RD_DATA final", v, 32'hE2DCAA37);
+        axi_read(32'hA5A5C110, v); check("RX0_WORD_RD_GAP final", v, 32'hF03EDCA7);
+        axi_read(32'hA5A5C114, v); check("RX0_WORD_RD_GAP_ERR final", v, 32'h0000BD91);
+        axi_read(32'hA5A5C118, v); check("RX0_WORD_STREAM final", v, 32'h83333218);
+        axi_read(32'hA5A5C120, v); check("RX0_ERR_RADDR final", v, 32'h00000021);
+        axi_read(32'hA5A5C124, v); check("RX0_ERR_RD_TS_MSB final", v, 32'h84C81999);
+        axi_read(32'hA5A5C128, v); check("RX0_ERR_RD_TS_LSB final", v, 32'hC7038069);
+        axi_read(32'hA5A5C12C, v); check("RX0_ERR_RD_INFO final", v, 32'h349A8FB5);
+        axi_read(32'hA5A5C130, v); check("RX0_ERR_RD_DATA final", v, 32'h6D14475B);
+        axi_read(32'hA5A5C134, v); check("RX0_ERR_STREAM final", v, 32'hF320CD57);
+        axi_read(32'hA5A5C140, v); check("RX0_BIT_RADDR final", v, 32'h0000031B);
+        axi_read(32'hA5A5C144, v); check("RX0_BIT_RD_PULSE final", v, 32'h8DED91EB);
+        axi_read(32'hA5A5C148, v); check("RX0_BIT_RD_NULL final", v, 32'hF0E63328);
+        axi_read(32'hA5A5C14C, v); check("RX0_BIT_STREAM final", v, 32'h81355C53);
 
         $display("%0d checks, %0d errors: %0s", checks, errors, errors ? "FAILED" : "PASSED");
         $finish;

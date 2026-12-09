@@ -151,7 +151,11 @@ architecture rtl of arinc429_ip is
             i_tb_word_cnt                  : in  std_logic_vector(31 downto 0);
             i_tb_err_cnt                   : in  std_logic_vector(31 downto 0);
             i_tb_drop_cnt                  : in  std_logic_vector(31 downto 0);
-            i_tb_last_word                 : in  std_logic_vector(31 downto 0);
+            i_tb_last_word_label_val       : in  std_logic_vector(7 downto 0);
+            i_tb_last_word_sdi             : in  std_logic_vector(1 downto 0);
+            i_tb_last_word_data            : in  std_logic_vector(18 downto 0);
+            i_tb_last_word_ssm             : in  std_logic_vector(1 downto 0);
+            i_tb_last_word_parity          : in  std_logic;
             o_tb_word_raddr                : out std_logic_vector(7 downto 0);
             o_tb_word_raddr_wr             : out std_logic;
             i_tb_word_rd_ts_msb            : in  std_logic_vector(31 downto 0);
@@ -160,6 +164,8 @@ architecture rtl of arinc429_ip is
             i_tb_word_rd_gap               : in  std_logic_vector(31 downto 0);
             i_tb_word_rd_gap_err           : in  std_logic_vector(15 downto 0);
             o_tb_word_rd_gap_err_rd        : out std_logic;
+            i_tb_word_stream               : in  std_logic_vector(31 downto 0);
+            o_tb_word_stream_rd            : out std_logic;
             o_tb_err_raddr                 : out std_logic_vector(7 downto 0);
             o_tb_err_raddr_wr              : out std_logic;
             i_tb_err_rd_ts_msb             : in  std_logic_vector(31 downto 0);
@@ -168,6 +174,8 @@ architecture rtl of arinc429_ip is
             i_tb_err_rd_info_addr          : in  std_logic_vector(15 downto 0);
             i_tb_err_rd_data               : in  std_logic_vector(31 downto 0);
             o_tb_err_rd_data_rd            : out std_logic;
+            i_tb_err_stream                : in  std_logic_vector(31 downto 0);
+            o_tb_err_stream_rd             : out std_logic;
             o_tb_bit_raddr_bit_idx         : out std_logic_vector(4 downto 0);
             o_tb_bit_raddr_word_idx        : out std_logic_vector(2 downto 0);
             o_tb_bit_raddr_wr              : out std_logic;
@@ -176,6 +184,8 @@ architecture rtl of arinc429_ip is
             i_tb_bit_rd_null_dur           : in  std_logic_vector(15 downto 0);
             i_tb_bit_rd_null_err           : in  std_logic_vector(15 downto 0);
             o_tb_bit_rd_null_rd            : out std_logic;
+            i_tb_bit_stream                : in  std_logic_vector(31 downto 0);
+            o_tb_bit_stream_rd             : out std_logic;
             o_tb_chk_ctrl_enable           : out std_logic;
             o_tb_chk_ctrl_clear            : out std_logic;
             o_tb_chk_timeout               : out std_logic_vector(31 downto 0);
@@ -216,7 +226,11 @@ architecture rtl of arinc429_ip is
             i_rx0_word_cnt                 : in  std_logic_vector(31 downto 0);
             i_rx0_err_cnt                  : in  std_logic_vector(31 downto 0);
             i_rx0_drop_cnt                 : in  std_logic_vector(31 downto 0);
-            i_rx0_last_word                : in  std_logic_vector(31 downto 0);
+            i_rx0_last_word_label_val      : in  std_logic_vector(7 downto 0);
+            i_rx0_last_word_sdi            : in  std_logic_vector(1 downto 0);
+            i_rx0_last_word_data           : in  std_logic_vector(18 downto 0);
+            i_rx0_last_word_ssm            : in  std_logic_vector(1 downto 0);
+            i_rx0_last_word_parity         : in  std_logic;
             o_rx0_word_raddr               : out std_logic_vector(7 downto 0);
             o_rx0_word_raddr_wr            : out std_logic;
             i_rx0_word_rd_ts_msb           : in  std_logic_vector(31 downto 0);
@@ -225,6 +239,8 @@ architecture rtl of arinc429_ip is
             i_rx0_word_rd_gap              : in  std_logic_vector(31 downto 0);
             i_rx0_word_rd_gap_err          : in  std_logic_vector(15 downto 0);
             o_rx0_word_rd_gap_err_rd       : out std_logic;
+            i_rx0_word_stream              : in  std_logic_vector(31 downto 0);
+            o_rx0_word_stream_rd           : out std_logic;
             o_rx0_err_raddr                : out std_logic_vector(7 downto 0);
             o_rx0_err_raddr_wr             : out std_logic;
             i_rx0_err_rd_ts_msb            : in  std_logic_vector(31 downto 0);
@@ -233,6 +249,8 @@ architecture rtl of arinc429_ip is
             i_rx0_err_rd_info_addr         : in  std_logic_vector(15 downto 0);
             i_rx0_err_rd_data              : in  std_logic_vector(31 downto 0);
             o_rx0_err_rd_data_rd           : out std_logic;
+            i_rx0_err_stream               : in  std_logic_vector(31 downto 0);
+            o_rx0_err_stream_rd            : out std_logic;
             o_rx0_bit_raddr_bit_idx        : out std_logic_vector(4 downto 0);
             o_rx0_bit_raddr_word_idx       : out std_logic_vector(2 downto 0);
             o_rx0_bit_raddr_wr             : out std_logic;
@@ -241,6 +259,8 @@ architecture rtl of arinc429_ip is
             i_rx0_bit_rd_null_dur          : in  std_logic_vector(15 downto 0);
             i_rx0_bit_rd_null_err          : in  std_logic_vector(15 downto 0);
             o_rx0_bit_rd_null_rd           : out std_logic;
+            i_rx0_bit_stream               : in  std_logic_vector(31 downto 0);
+            o_rx0_bit_stream_rd            : out std_logic;
             SLAVE_AXI_REQ                  : in  std_logic_vector(110 downto 0);
             SLAVE_AXI_RSP                  : out std_logic_vector(40 downto 0)
         );
@@ -395,7 +415,11 @@ begin
             i_tb_word_cnt                  => tb_reg_out.word_cnt,
             i_tb_err_cnt                   => tb_reg_out.err_cnt,
             i_tb_drop_cnt                  => tb_reg_out.drop_cnt,
-            i_tb_last_word                 => tb_reg_out.last_word,
+            i_tb_last_word_label_val       => tb_reg_out.last_word(7 downto 0),
+            i_tb_last_word_sdi             => tb_reg_out.last_word(9 downto 8),
+            i_tb_last_word_data            => tb_reg_out.last_word(28 downto 10),
+            i_tb_last_word_ssm             => tb_reg_out.last_word(30 downto 29),
+            i_tb_last_word_parity          => tb_reg_out.last_word(31),
             o_tb_word_raddr                => s_tb_word_raddr,
             o_tb_word_raddr_wr             => tb_reg_in.word_raddr_wr,
             i_tb_word_rd_ts_msb            => tb_reg_out.word_rd_ts_msb,
@@ -404,6 +428,8 @@ begin
             i_tb_word_rd_gap               => tb_reg_out.word_rd_gap,
             i_tb_word_rd_gap_err           => tb_reg_out.word_rd_gap_err,
             o_tb_word_rd_gap_err_rd        => tb_reg_in.word_rd_last,
+            i_tb_word_stream               => tb_reg_out.word_stream,
+            o_tb_word_stream_rd            => tb_reg_in.word_stream_rd,
             o_tb_err_raddr                 => s_tb_err_raddr,
             o_tb_err_raddr_wr              => tb_reg_in.err_raddr_wr,
             i_tb_err_rd_ts_msb             => tb_reg_out.err_rd_ts_msb,
@@ -412,6 +438,8 @@ begin
             i_tb_err_rd_info_addr          => tb_reg_out.err_rd_addr,
             i_tb_err_rd_data               => tb_reg_out.err_rd_data,
             o_tb_err_rd_data_rd            => tb_reg_in.err_rd_last,
+            i_tb_err_stream                => tb_reg_out.err_stream,
+            o_tb_err_stream_rd             => tb_reg_in.err_stream_rd,
             o_tb_bit_raddr_bit_idx         => tb_reg_in.bit_raddr_bit,
             o_tb_bit_raddr_word_idx        => s_tb_bit_widx,
             o_tb_bit_raddr_wr              => tb_reg_in.bit_raddr_wr,
@@ -420,6 +448,8 @@ begin
             i_tb_bit_rd_null_dur           => tb_reg_out.bit_rd_null,
             i_tb_bit_rd_null_err           => tb_reg_out.bit_rd_null_err,
             o_tb_bit_rd_null_rd            => tb_reg_in.bit_rd_last,
+            i_tb_bit_stream                => tb_reg_out.bit_stream,
+            o_tb_bit_stream_rd             => tb_reg_in.bit_stream_rd,
             o_tb_chk_ctrl_enable           => tb_reg_in.chk_enable,
             o_tb_chk_ctrl_clear            => tb_reg_in.chk_clear,
             o_tb_chk_timeout               => tb_reg_in.chk_timeout,
@@ -460,7 +490,11 @@ begin
             i_rx0_word_cnt                 => rx_reg_out(0).word_cnt,
             i_rx0_err_cnt                  => rx_reg_out(0).err_cnt,
             i_rx0_drop_cnt                 => rx_reg_out(0).drop_cnt,
-            i_rx0_last_word                => rx_reg_out(0).last_word,
+            i_rx0_last_word_label_val      => rx_reg_out(0).last_word(7 downto 0),
+            i_rx0_last_word_sdi            => rx_reg_out(0).last_word(9 downto 8),
+            i_rx0_last_word_data           => rx_reg_out(0).last_word(28 downto 10),
+            i_rx0_last_word_ssm            => rx_reg_out(0).last_word(30 downto 29),
+            i_rx0_last_word_parity         => rx_reg_out(0).last_word(31),
             o_rx0_word_raddr               => s_rx0_word_raddr,
             o_rx0_word_raddr_wr            => rx_reg_in(0).word_raddr_wr,
             i_rx0_word_rd_ts_msb           => rx_reg_out(0).word_rd_ts_msb,
@@ -469,6 +503,8 @@ begin
             i_rx0_word_rd_gap              => rx_reg_out(0).word_rd_gap,
             i_rx0_word_rd_gap_err          => rx_reg_out(0).word_rd_gap_err,
             o_rx0_word_rd_gap_err_rd       => rx_reg_in(0).word_rd_last,
+            i_rx0_word_stream              => rx_reg_out(0).word_stream,
+            o_rx0_word_stream_rd           => rx_reg_in(0).word_stream_rd,
             o_rx0_err_raddr                => s_rx0_err_raddr,
             o_rx0_err_raddr_wr             => rx_reg_in(0).err_raddr_wr,
             i_rx0_err_rd_ts_msb            => rx_reg_out(0).err_rd_ts_msb,
@@ -477,6 +513,8 @@ begin
             i_rx0_err_rd_info_addr         => rx_reg_out(0).err_rd_addr,
             i_rx0_err_rd_data              => rx_reg_out(0).err_rd_data,
             o_rx0_err_rd_data_rd           => rx_reg_in(0).err_rd_last,
+            i_rx0_err_stream               => rx_reg_out(0).err_stream,
+            o_rx0_err_stream_rd            => rx_reg_in(0).err_stream_rd,
             o_rx0_bit_raddr_bit_idx        => rx_reg_in(0).bit_raddr_bit,
             o_rx0_bit_raddr_word_idx       => s_rx0_bit_widx,
             o_rx0_bit_raddr_wr             => rx_reg_in(0).bit_raddr_wr,
@@ -485,6 +523,8 @@ begin
             i_rx0_bit_rd_null_dur          => rx_reg_out(0).bit_rd_null,
             i_rx0_bit_rd_null_err          => rx_reg_out(0).bit_rd_null_err,
             o_rx0_bit_rd_null_rd           => rx_reg_in(0).bit_rd_last,
+            i_rx0_bit_stream               => rx_reg_out(0).bit_stream,
+            o_rx0_bit_stream_rd            => rx_reg_in(0).bit_stream_rd,
             SLAVE_AXI_REQ                  => SLAVE_AXI_REQ,
             SLAVE_AXI_RSP                  => SLAVE_AXI_RSP
         );

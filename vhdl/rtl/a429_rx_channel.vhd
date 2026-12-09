@@ -26,6 +26,12 @@
 --       - RAM okuması 1 clock gecikmelidir. İşaretçinin bir sonraki değeri
 --         (next_*_ptr) doğrudan RAM'in raddr girişine verildiği için RAM
 --         çıkışı, işaretçi register'ı güncellendiği clock'ta hazır olur.
+--   * Akış (stream) okuma: WORD_STREAM / ERR_STREAM / BIT_STREAM register'ları
+--     her okunuşta kaydın sıradaki 32-bit parçasını verir (r_*_part). Kaydın
+--     son parçası okununca parça sayacı 0'a döner ve işaretçi 1 artar; böylece
+--     sabit adresli tek bir burst okuma (Word: 5N, Error: 4N, Bit: 2N okuma)
+--     RAM'deki N kaydı baştan sona okur. *_RADDR yazımı, CTRL.CLEAR, kanal
+--     reseti veya kaydın eski usul son register okuması parça sayacını sıfırlar.
 --   * Register okuma eşlemesi: RAM satırları alanlarına bölünerek reg_out
 --     record'una (RD_* register'ları) verilir.
 --
@@ -41,6 +47,11 @@
 --             * next_*_ptr doğrudan RAM raddr'a sürülerek 1 clock gecikme gizlenir.
 --   REQ-4 : Kanal reseti (rst_n / soft_rst) veya CTRL.CLEAR okuma
 --           işaretçilerini de sıfırlar.
+--   REQ-5 : Akış register'ları: parça sırası Word = TS_MSB, TS_LSB, DATA, GAP,
+--           GAP_ERR; Error = TS_MSB, TS_LSB, INFO, DATA; Bit = PULSE, NULL
+--           (RD_* register'larıyla aynı bit düzeni). Son parçada işaretçi +1.
+--           Ardışık iki akış okuması arasında en az 2 clock olmalıdır (RAM ve
+--           parça sayacı strobe'dan 2 clock sonra güncellenir).
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -149,6 +160,14 @@ architecture rtl of a429_rx_channel is
     signal bit_rdata           : std_logic_vector(63 downto 0);
     signal r_bit_ptr           : unsigned(G_BITDIAG_WORDS_LOG2 + 4 downto 0);
     signal next_bit_ptr        : unsigned(G_BITDIAG_WORDS_LOG2 + 4 downto 0);
+
+    -- Akış okuma parça sayaçları (kaydın sıradaki 32-bit parçası)
+    signal r_word_part         : unsigned(2 downto 0);   -- 0..4
+    signal r_err_part          : unsigned(1 downto 0);   -- 0..3
+    signal r_bit_part          : std_logic;              -- 0..1
+    signal word_adv            : std_logic;              -- Word işaretçisi +1
+    signal err_adv             : std_logic;              -- Error işaretçisi +1
+    signal bit_adv             : std_logic;              -- Bit işaretçisi +1
 begin
 
     -- Kanal reseti (reset almayan tek register): donanım reseti (rst_n, senkron)
@@ -332,17 +351,22 @@ begin
     -- Otomatik artan okuma işaretçileri: RADDR yazılınca yüklenir, kaydın son RD
     -- register'ı okununca dairesel 1 artar. next_* kombinasyonel olarak RAM'in
     -- raddr girişine verilir; böylece RAM'in 1 clock'luk okuma gecikmesi gizlenir.
+    -- Akış okumasında kaydın son parçası okununca da işaretçi artar.
+    word_adv <= '1' when reg_in.word_rd_last = '1' or (reg_in.word_stream_rd = '1' and r_word_part = 4) else '0';
+    err_adv  <= '1' when reg_in.err_rd_last = '1' or (reg_in.err_stream_rd = '1' and r_err_part = 3) else '0';
+    bit_adv  <= '1' when reg_in.bit_rd_last = '1' or (reg_in.bit_stream_rd = '1' and r_bit_part = '1') else '0';
+
     next_word_ptr <= unsigned(reg_in.word_raddr(G_WORD_DEPTH_LOG2 - 1 downto 0)) when reg_in.word_raddr_wr = '1' else
-                     r_word_ptr + 1                                               when reg_in.word_rd_last = '1' else
+                     r_word_ptr + 1                                               when word_adv = '1' else
                      r_word_ptr;
 
     next_err_ptr  <= unsigned(reg_in.err_raddr(G_ERR_DEPTH_LOG2 - 1 downto 0))   when reg_in.err_raddr_wr = '1' else
-                     r_err_ptr + 1                                                when reg_in.err_rd_last = '1' else
+                     r_err_ptr + 1                                                when err_adv = '1' else
                      r_err_ptr;
 
     next_bit_ptr  <= unsigned(reg_in.bit_raddr_word(G_BITDIAG_WORDS_LOG2 - 1 downto 0) & reg_in.bit_raddr_bit)
                                                                                   when reg_in.bit_raddr_wr = '1' else
-                     r_bit_ptr + 1                                                when reg_in.bit_rd_last = '1' else
+                     r_bit_ptr + 1                                                when bit_adv = '1' else
                      r_bit_ptr;
 
     -- İşaretçi register'ları (kanal reseti veya CTRL.CLEAR ile sıfırlanır)
@@ -357,6 +381,35 @@ begin
                 r_word_ptr <= next_word_ptr;
                 r_err_ptr  <= next_err_ptr;
                 r_bit_ptr  <= next_bit_ptr;
+            end if;
+        end if;
+    end process;
+
+    -- Akış parça sayaçları: RADDR yazımı / CLEAR / reset / işaretçi artışı ile 0,
+    -- akış okumasında +1.
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            if ch_rst_n = '0' or reg_in.ctrl_clear = '1' then
+                r_word_part <= (others => '0');
+                r_err_part  <= (others => '0');
+                r_bit_part  <= '0';
+            else
+                if reg_in.word_raddr_wr = '1' or word_adv = '1' then
+                    r_word_part <= (others => '0');
+                elsif reg_in.word_stream_rd = '1' then
+                    r_word_part <= r_word_part + 1;
+                end if;
+                if reg_in.err_raddr_wr = '1' or err_adv = '1' then
+                    r_err_part <= (others => '0');
+                elsif reg_in.err_stream_rd = '1' then
+                    r_err_part <= r_err_part + 1;
+                end if;
+                if reg_in.bit_raddr_wr = '1' or bit_adv = '1' then
+                    r_bit_part <= '0';
+                elsif reg_in.bit_stream_rd = '1' then
+                    r_bit_part <= '1';
+                end if;
             end if;
         end if;
     end process;
@@ -424,6 +477,23 @@ begin
     reg_out.bit_rd_pulse_err <= bit_rdata(47 downto 32);
     reg_out.bit_rd_null      <= bit_rdata(31 downto 16);
     reg_out.bit_rd_null_err  <= bit_rdata(15 downto 0);
+
+    -- Akış register'ları: parça sayacına göre RD_* register'larıyla aynı düzen
+    with r_word_part select reg_out.word_stream <=
+        word_rdata(143 downto 112)          when "000",
+        word_rdata(111 downto 80)           when "001",
+        word_rdata(79 downto 48)            when "010",
+        word_rdata(47 downto 16)            when "011",
+        x"0000" & word_rdata(15 downto 0)   when others;
+
+    with r_err_part select reg_out.err_stream <=
+        err_rdata(127 downto 96)                        when "00",
+        err_rdata(95 downto 64)                         when "01",
+        err_rdata(47 downto 32) & err_rdata(63 downto 48) when "10",   -- INFO: ADDR[31:16], CODE[15:0]
+        err_rdata(31 downto 0)                          when others;
+
+    reg_out.bit_stream <= bit_rdata(47 downto 32) & bit_rdata(63 downto 48) when r_bit_part = '0' else   -- PULSE: ERR, DUR
+                          bit_rdata(15 downto 0) & bit_rdata(31 downto 16);                               -- NULL: ERR, DUR
 
     reg_out.chk_ok_cnt       <= chk_ok_cnt;
     reg_out.chk_err_cnt      <= chk_err_cnt;

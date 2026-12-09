@@ -102,6 +102,56 @@ begin
         chk(unsigned(reg_out.bit_rd_pulse) = 20 and unsigned(reg_out.bit_rd_null) = 20,
             "bit31 -> Word1 bit0 otomatik ilerledi");
 
+        -- 4) Akış okuma: WORD_STREAM sabit adresten 10 okuma = 2 kayıt
+        reg_in.word_raddr <= u16(0); reg_in.word_raddr_wr <= '1'; tick(1); reg_in.word_raddr_wr <= '0'; tick(1);
+        for rec in 0 to 1 loop
+            for part in 0 to 4 loop
+                case part is
+                    when 0 => chk(reg_out.word_stream = reg_out.word_rd_ts_msb, "WORD_STREAM parca 0 = TS_MSB");
+                    when 1 => chk(reg_out.word_stream = reg_out.word_rd_ts_lsb, "WORD_STREAM parca 1 = TS_LSB");
+                    when 2 =>
+                        if rec = 0 then
+                            chk(reg_out.word_stream = W1, "WORD_STREAM kayit 0 DATA = W1");
+                        else
+                            chk(reg_out.word_stream = W2, "WORD_STREAM kayit 1 DATA = W2");
+                        end if;
+                    when 3 => chk(reg_out.word_stream = reg_out.word_rd_gap, "WORD_STREAM parca 3 = GAP");
+                    when others =>
+                        chk(reg_out.word_stream = x"0000" & reg_out.word_rd_gap_err, "WORD_STREAM parca 4 = GAP_ERR");
+                end case;
+                -- AXI okuma: veri yakalanır, strobe bir sonraki clock'ta 1 clk sürer
+                reg_in.word_stream_rd <= '1'; tick(1); reg_in.word_stream_rd <= '0'; tick(1);
+            end loop;
+        end loop;
+        -- Kayıt ortasında RADDR yazımı parça sayacını sıfırlar
+        reg_in.word_raddr <= u16(1); reg_in.word_raddr_wr <= '1'; tick(1); reg_in.word_raddr_wr <= '0'; tick(1);
+        reg_in.word_stream_rd <= '1'; tick(1); reg_in.word_stream_rd <= '0'; tick(1);
+        chk(reg_out.word_stream = reg_out.word_rd_ts_lsb, "WORD_STREAM 1 okuma sonra parca 1");
+        reg_in.word_raddr <= u16(1); reg_in.word_raddr_wr <= '1'; tick(1); reg_in.word_raddr_wr <= '0'; tick(1);
+        chk(reg_out.word_stream = reg_out.word_rd_ts_msb and reg_out.word_rd_data = W2,
+            "RADDR yazimi parca sayacini sifirlar");
+
+        -- 5) BIT_STREAM: Word0 bit31 (PULSE, NULL) -> Word1 bit0 (PULSE)
+        reg_in.bit_raddr_word <= x"00"; reg_in.bit_raddr_bit <= "11111";
+        reg_in.bit_raddr_wr <= '1'; tick(1); reg_in.bit_raddr_wr <= '0'; tick(1);
+        chk(reg_out.bit_stream = reg_out.bit_rd_pulse_err & reg_out.bit_rd_pulse, "BIT_STREAM parca 0 = PULSE");
+        reg_in.bit_stream_rd <= '1'; tick(1); reg_in.bit_stream_rd <= '0'; tick(1);
+        chk(reg_out.bit_stream = reg_out.bit_rd_null_err & reg_out.bit_rd_null, "BIT_STREAM parca 1 = NULL");
+        chk(unsigned(reg_out.bit_stream(15 downto 0)) = 20, "BIT_STREAM NULL DUR=20");
+        reg_in.bit_stream_rd <= '1'; tick(1); reg_in.bit_stream_rd <= '0'; tick(1);
+        chk(reg_out.bit_stream = reg_out.bit_rd_pulse_err & reg_out.bit_rd_pulse
+            and unsigned(reg_out.bit_rd_pulse) = 20, "BIT_STREAM 2 okumada sonraki bite gecti");
+
+        -- 6) ERR_STREAM: parça sırası TS_MSB, TS_LSB, INFO(ADDR|CODE), DATA
+        reg_in.err_raddr <= u16(0); reg_in.err_raddr_wr <= '1'; tick(1); reg_in.err_raddr_wr <= '0'; tick(1);
+        chk(reg_out.err_stream = reg_out.err_rd_ts_msb, "ERR_STREAM parca 0");
+        reg_in.err_stream_rd <= '1'; tick(1); reg_in.err_stream_rd <= '0'; tick(1);
+        chk(reg_out.err_stream = reg_out.err_rd_ts_lsb, "ERR_STREAM parca 1");
+        reg_in.err_stream_rd <= '1'; tick(1); reg_in.err_stream_rd <= '0'; tick(1);
+        chk(reg_out.err_stream = reg_out.err_rd_addr & reg_out.err_rd_code, "ERR_STREAM parca 2 = INFO");
+        reg_in.err_stream_rd <= '1'; tick(1); reg_in.err_stream_rd <= '0'; tick(1);
+        chk(reg_out.err_stream = reg_out.err_rd_data, "ERR_STREAM parca 3 = DATA");
+
         if errors = 0 then
             report "PASS: tb_a429_rx_channel" severity note;
         else

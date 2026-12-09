@@ -4,7 +4,7 @@
   "module": "arinc429_axil",
   "desc": "ARINC 429 IP (1 RX, TX=Var, TX BIT=Var, 50 MHz)",
   "packed": true,
-  "ip_version": "2.1.0",
+  "ip_version": "2.2.0",
   "panel": "arinc429",
   "registers": [
     {
@@ -25,15 +25,15 @@
     {
       "name": "IP_VERSION",
       "offset": "0x0004",
-      "desc": "IP s\u00fcr\u00fcm\u00fc (2.1.0; [23:16] major, [15:8] minor, [7:0] patch)",
+      "desc": "IP s\u00fcr\u00fcm\u00fc (2.2.0; [23:16] major, [15:8] minor, [7:0] patch)",
       "fields": [
         {
           "name": "IP_VERSION",
           "lsb": 0,
           "width": 32,
           "kind": "CONST",
-          "reset": "0x20100",
-          "desc": "IP s\u00fcr\u00fcm\u00fc (2.1.0; [23:16] major, [15:8] minor, [7:0] patch)"
+          "reset": "0x20200",
+          "desc": "IP s\u00fcr\u00fcm\u00fc (2.2.0; [23:16] major, [15:8] minor, [7:0] patch)"
         }
       ]
     },
@@ -615,8 +615,8 @@
           "lsb": 0,
           "width": 1,
           "kind": "RW",
-          "reset": "0x0",
-          "desc": "Logger kay\u0131t etkin (0 iken Word ve hata KAYDED\u0130LMEZ)"
+          "reset": "0x1",
+          "desc": "Logger kay\u0131t etkin (reset: 1; 0 iken Word ve hata KAYDED\u0130LMEZ)"
         },
         {
           "name": "FREEZE",
@@ -984,15 +984,47 @@
     {
       "name": "TB_LAST_WORD",
       "offset": "0x08EC",
-      "desc": "Al\u0131nan son ge\u00e7erli Word",
+      "desc": "Al\u0131nan son ge\u00e7erli Word (TX_WORD ile ayn\u0131 bit d\u00fczeni; 32 bit tek okumada da okunur)",
       "fields": [
         {
-          "name": "TB_LAST_WORD",
+          "name": "LABEL_VAL",
           "lsb": 0,
-          "width": 32,
+          "width": 8,
           "kind": "RO",
           "reset": "0x0",
-          "desc": "Al\u0131nan son ge\u00e7erli Word"
+          "desc": "Label (octal, TX_WORD.LABEL_VAL ile ayn\u0131 s\u0131ra; hattaki ters s\u0131ra \u00e7evrilmi\u015f)"
+        },
+        {
+          "name": "SDI",
+          "lsb": 8,
+          "width": 2,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "SDI"
+        },
+        {
+          "name": "DATA",
+          "lsb": 10,
+          "width": 19,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "Data (19-bit)"
+        },
+        {
+          "name": "SSM",
+          "lsb": 29,
+          "width": 2,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "SSM"
+        },
+        {
+          "name": "PARITY",
+          "lsb": 31,
+          "width": 1,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "Parity biti (hattan geldi\u011fi gibi)"
         }
       ]
     },
@@ -1089,6 +1121,22 @@
       "rd_strobe": true
     },
     {
+      "name": "TB_WORD_STREAM",
+      "offset": "0x0918",
+      "desc": "Word ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); 5. okumada pointer +1. Sabit adresli burst R(5N) N kayd\u0131 okur",
+      "fields": [
+        {
+          "name": "TB_WORD_STREAM",
+          "lsb": 0,
+          "width": 32,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "Word ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); 5. okumada pointer +1. Sabit adresli burst R(5N) N kayd\u0131 okur"
+        }
+      ],
+      "rd_strobe": true
+    },
+    {
       "name": "TB_ERR_RADDR",
       "offset": "0x0920",
       "desc": "Error RAM ba\u015flang\u0131\u00e7 okuma adresi (yaz\u0131nca pointer y\u00fcklenir)",
@@ -1174,6 +1222,22 @@
       "rd_strobe": true
     },
     {
+      "name": "TB_ERR_STREAM",
+      "offset": "0x0934",
+      "desc": "Error ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (TS_MSB, TS_LSB, INFO, DATA); 4. okumada pointer +1. Sabit adresli burst R(4N) N kayd\u0131 okur",
+      "fields": [
+        {
+          "name": "TB_ERR_STREAM",
+          "lsb": 0,
+          "width": 32,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "Error ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (TS_MSB, TS_LSB, INFO, DATA); 4. okumada pointer +1. Sabit adresli burst R(4N) N kayd\u0131 okur"
+        }
+      ],
+      "rd_strobe": true
+    },
+    {
       "name": "TB_BIT_RADDR",
       "offset": "0x0940",
       "desc": "Bit Diagnostic RAM ba\u015flang\u0131\u00e7 okuma adresi (yaz\u0131nca pointer y\u00fcklenir)",
@@ -1240,6 +1304,22 @@
           "kind": "RO",
           "reset": "0x0",
           "desc": "Bit Null g\u00fcr\u00fclt\u00fcs\u00fc (glitch clk)"
+        }
+      ],
+      "rd_strobe": true
+    },
+    {
+      "name": "TB_BIT_STREAM",
+      "offset": "0x094C",
+      "desc": "Bit ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (PULSE, NULL; [15:0] DUR, [31:16] ERR); 2. okumada pointer +1. Sabit adresli burst R(2N) N bit kayd\u0131 okur",
+      "fields": [
+        {
+          "name": "TB_BIT_STREAM",
+          "lsb": 0,
+          "width": 32,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "Bit ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (PULSE, NULL; [15:0] DUR, [31:16] ERR); 2. okumada pointer +1. Sabit adresli burst R(2N) N bit kayd\u0131 okur"
         }
       ],
       "rd_strobe": true
@@ -1345,8 +1425,8 @@
           "lsb": 0,
           "width": 1,
           "kind": "RW",
-          "reset": "0x0",
-          "desc": "Logger kay\u0131t etkin (0 iken Word ve hata KAYDED\u0130LMEZ)"
+          "reset": "0x1",
+          "desc": "Logger kay\u0131t etkin (reset: 1; 0 iken Word ve hata KAYDED\u0130LMEZ)"
         },
         {
           "name": "FREEZE",
@@ -1714,15 +1794,47 @@
     {
       "name": "RX0_LAST_WORD",
       "offset": "0x40EC",
-      "desc": "Al\u0131nan son ge\u00e7erli Word",
+      "desc": "Al\u0131nan son ge\u00e7erli Word (TX_WORD ile ayn\u0131 bit d\u00fczeni; 32 bit tek okumada da okunur)",
       "fields": [
         {
-          "name": "RX0_LAST_WORD",
+          "name": "LABEL_VAL",
           "lsb": 0,
-          "width": 32,
+          "width": 8,
           "kind": "RO",
           "reset": "0x0",
-          "desc": "Al\u0131nan son ge\u00e7erli Word"
+          "desc": "Label (octal, TX_WORD.LABEL_VAL ile ayn\u0131 s\u0131ra; hattaki ters s\u0131ra \u00e7evrilmi\u015f)"
+        },
+        {
+          "name": "SDI",
+          "lsb": 8,
+          "width": 2,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "SDI"
+        },
+        {
+          "name": "DATA",
+          "lsb": 10,
+          "width": 19,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "Data (19-bit)"
+        },
+        {
+          "name": "SSM",
+          "lsb": 29,
+          "width": 2,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "SSM"
+        },
+        {
+          "name": "PARITY",
+          "lsb": 31,
+          "width": 1,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "Parity biti (hattan geldi\u011fi gibi)"
         }
       ]
     },
@@ -1819,6 +1931,22 @@
       "rd_strobe": true
     },
     {
+      "name": "RX0_WORD_STREAM",
+      "offset": "0x4118",
+      "desc": "Word ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); 5. okumada pointer +1. Sabit adresli burst R(5N) N kayd\u0131 okur",
+      "fields": [
+        {
+          "name": "RX0_WORD_STREAM",
+          "lsb": 0,
+          "width": 32,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "Word ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); 5. okumada pointer +1. Sabit adresli burst R(5N) N kayd\u0131 okur"
+        }
+      ],
+      "rd_strobe": true
+    },
+    {
       "name": "RX0_ERR_RADDR",
       "offset": "0x4120",
       "desc": "Error RAM ba\u015flang\u0131\u00e7 okuma adresi (yaz\u0131nca pointer y\u00fcklenir)",
@@ -1904,6 +2032,22 @@
       "rd_strobe": true
     },
     {
+      "name": "RX0_ERR_STREAM",
+      "offset": "0x4134",
+      "desc": "Error ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (TS_MSB, TS_LSB, INFO, DATA); 4. okumada pointer +1. Sabit adresli burst R(4N) N kayd\u0131 okur",
+      "fields": [
+        {
+          "name": "RX0_ERR_STREAM",
+          "lsb": 0,
+          "width": 32,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "Error ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (TS_MSB, TS_LSB, INFO, DATA); 4. okumada pointer +1. Sabit adresli burst R(4N) N kayd\u0131 okur"
+        }
+      ],
+      "rd_strobe": true
+    },
+    {
       "name": "RX0_BIT_RADDR",
       "offset": "0x4140",
       "desc": "Bit Diagnostic RAM ba\u015flang\u0131\u00e7 okuma adresi (yaz\u0131nca pointer y\u00fcklenir)",
@@ -1970,6 +2114,22 @@
           "kind": "RO",
           "reset": "0x0",
           "desc": "Bit Null g\u00fcr\u00fclt\u00fcs\u00fc (glitch clk)"
+        }
+      ],
+      "rd_strobe": true
+    },
+    {
+      "name": "RX0_BIT_STREAM",
+      "offset": "0x414C",
+      "desc": "Bit ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (PULSE, NULL; [15:0] DUR, [31:16] ERR); 2. okumada pointer +1. Sabit adresli burst R(2N) N bit kayd\u0131 okur",
+      "fields": [
+        {
+          "name": "RX0_BIT_STREAM",
+          "lsb": 0,
+          "width": 32,
+          "kind": "RO",
+          "reset": "0x0",
+          "desc": "Bit ak\u0131\u015f okuma: her okuma kayd\u0131n s\u0131radaki par\u00e7as\u0131 (PULSE, NULL; [15:0] DUR, [31:16] ERR); 2. okumada pointer +1. Sabit adresli burst R(2N) N bit kayd\u0131 okur"
         }
       ],
       "rd_strobe": true

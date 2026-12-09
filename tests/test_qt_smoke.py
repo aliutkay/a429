@@ -146,13 +146,15 @@ def test_sim_window_read_and_dialogs(tmp_path):
 def test_ip_health_check_ui_and_fix():
     app = _app()
     sim = SimClient()
+    for name in ("RX0_CTRL", "TB_CTRL"):          # IP 2.2: logger reset'te açık; kapalı durumu sına
+        sim.write(sim.rm.offset(name), 0)
     win = MainWindow(sim)
     win.show()
     _wait(app, win)
     win.do_check_ip()
     _wait(app, win)
     res = win._last_health
-    assert res is not None and res["worst"] == "error"          # RX0 / TB logger reset sonrası kapalı
+    assert res is not None and res["worst"] == "error"          # RX0 / TB logger kapalı
     assert "hata" in win.control_tab.health_pill.text()
     win.do_refresh_status()
     _wait(app, win)

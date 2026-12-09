@@ -1,6 +1,6 @@
 # arinc429_axil
 
-IP version: `2.1.0`
+IP version: `2.2.0`
 
 ARINC 429 IP (1 RX, TX=Var, TX BIT=Var, 50 MHz)
 
@@ -12,7 +12,7 @@ Decoded address bits: `[14:2]` (block repeats every 0x8000 bytes)
 | Offset | Register | Access | Reset | Description |
 |---|---|---|---|---|
 | 0x00 | IP_ID | RO | 0x41343239 | ARINC 429 IP kimliği ('A429') |
-| 0x04 | IP_VERSION | RO | 0x00020100 | IP sürümü (2.1.0; [23:16] major, [15:8] minor, [7:0] patch) |
+| 0x04 | IP_VERSION | RO | 0x00020200 | IP sürümü (2.2.0; [23:16] major, [15:8] minor, [7:0] patch) |
 | 0x08 | CAPS | RO | 0x00000B01 | Donanım yetenekleri |
 | 0x0C | CAPS_MEM | RO | 0x00030808 | RAM derinlikleri |
 | 0x10 | CLK_HZ | RO | 0x02FAF080 | IP sistem saati (Hz) |
@@ -38,7 +38,7 @@ Decoded address bits: `[14:2]` (block repeats every 0x8000 bytes)
 | 0x468 | TX_ACT_SLP | RO | 0x00000000 | Aktif SLP eğim çıkışı |
 | 0x480 | TX_STATUS | RO | 0x00000000 | TX durum register'ı |
 | 0x484 | TX_WORD_CNT | RO | 0x00000000 | Gönderilen toplam Word sayısı |
-| 0x800 | TB_CTRL | RW | 0x00000000 | TB kanal kontrolü |
+| 0x800 | TB_CTRL | RW | 0x00000001 | TB kanal kontrolü |
 | 0x804 | TB_STATUS | RO | 0x00000000 | TB kanal durumu ve hat teşhisi |
 | 0x808 | TB_CFG | RW | 0x00000000 | RX config seçimi ve uygulama |
 | 0x840 | TB_CUST_PULSE | RW | 0x00000000 | Custom pulse süre sınırları |
@@ -54,27 +54,30 @@ Decoded address bits: `[14:2]` (block repeats every 0x8000 bytes)
 | 0x8E0 | TB_WORD_CNT | RO | 0x00000000 | Geçerli Word sayısı |
 | 0x8E4 | TB_ERR_CNT | RO | 0x00000000 | Hata kaydı sayısı |
 | 0x8E8 | TB_DROP_CNT | RO | 0x00000000 | Freeze sırasında atılan kayıt sayısı |
-| 0x8EC | TB_LAST_WORD | RO | 0x00000000 | Alınan son geçerli Word |
+| 0x8EC | TB_LAST_WORD | RO | 0x00000000 | Alınan son geçerli Word (TX_WORD ile aynı bit düzeni; 32 bit tek okumada da okunur) |
 | 0x900 | TB_WORD_RADDR | RW | 0x00000000 | Word RAM başlangıç okuma adresi (yazınca pointer yüklenir) |
 | 0x904 | TB_WORD_RD_TS_MSB | RO | 0x00000000 | Word kaydı Timestamp MSB |
 | 0x908 | TB_WORD_RD_TS_LSB | RO | 0x00000000 | Word kaydı Timestamp LSB |
 | 0x90C | TB_WORD_RD_DATA | RO | 0x00000000 | Word kaydı 32-bit veri |
 | 0x910 | TB_WORD_RD_GAP | RO | 0x00000000 | Word kaydı önceki Gap süresi (clk) |
 | 0x914 | TB_WORD_RD_GAP_ERR | RO | 0x00000000 | Word kaydı Gap gürültüsü, glitch clk (okununca pointer +1) |
+| 0x918 | TB_WORD_STREAM | RO | 0x00000000 | Word akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); 5. okumada pointer +1. Sabit adresli burst R(5N) N kaydı okur |
 | 0x920 | TB_ERR_RADDR | RW | 0x00000000 | Error RAM başlangıç okuma adresi (yazınca pointer yüklenir) |
 | 0x924 | TB_ERR_RD_TS_MSB | RO | 0x00000000 | Error kaydı Timestamp MSB |
 | 0x928 | TB_ERR_RD_TS_LSB | RO | 0x00000000 | Error kaydı Timestamp LSB |
 | 0x92C | TB_ERR_RD_INFO | RO | 0x00000000 | Error kaydı hata kodu ve konumu |
 | 0x930 | TB_ERR_RD_DATA | RO | 0x00000000 | Error kaydı ölçüm/beklenen veri (okununca pointer +1) |
+| 0x934 | TB_ERR_STREAM | RO | 0x00000000 | Error akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, INFO, DATA); 4. okumada pointer +1. Sabit adresli burst R(4N) N kaydı okur |
 | 0x940 | TB_BIT_RADDR | RW | 0x00000000 | Bit Diagnostic RAM başlangıç okuma adresi (yazınca pointer yüklenir) |
 | 0x944 | TB_BIT_RD_PULSE | RO | 0x00000000 | Bit Pulse süresi ve gürültüsü |
 | 0x948 | TB_BIT_RD_NULL | RO | 0x00000000 | Bit Null süresi ve gürültüsü (okununca pointer +1) |
+| 0x94C | TB_BIT_STREAM | RO | 0x00000000 | Bit akış okuma: her okuma kaydın sıradaki parçası (PULSE, NULL; [15:0] DUR, [31:16] ERR); 2. okumada pointer +1. Sabit adresli burst R(2N) N bit kaydı okur |
 | 0x9C0 | TB_CHK_CTRL | RW | 0x00000000 | TX BIT Word Checker kontrol |
 | 0x9C4 | TB_CHK_TIMEOUT | RW | 0x00000000 | Echo zaman aşımı (clk, 0=kapalı) |
 | 0x9C8 | TB_CHK_OK_CNT | RO | 0x00000000 | Eşleşen Word sayısı |
 | 0x9CC | TB_CHK_ERR_CNT | RO | 0x00000000 | Checker hata sayısı |
 | 0x9D0 | TB_CHK_STATUS | RO | 0x00000000 | TX BIT Checker FIFO durumu |
-| 0x4000 | RX0_CTRL | RW | 0x00000000 | RX0 kanal kontrolü |
+| 0x4000 | RX0_CTRL | RW | 0x00000001 | RX0 kanal kontrolü |
 | 0x4004 | RX0_STATUS | RO | 0x00000000 | RX0 kanal durumu ve hat teşhisi |
 | 0x4008 | RX0_CFG | RW | 0x00000000 | RX config seçimi ve uygulama |
 | 0x4040 | RX0_CUST_PULSE | RW | 0x00000000 | Custom pulse süre sınırları |
@@ -90,21 +93,24 @@ Decoded address bits: `[14:2]` (block repeats every 0x8000 bytes)
 | 0x40E0 | RX0_WORD_CNT | RO | 0x00000000 | Geçerli Word sayısı |
 | 0x40E4 | RX0_ERR_CNT | RO | 0x00000000 | Hata kaydı sayısı |
 | 0x40E8 | RX0_DROP_CNT | RO | 0x00000000 | Freeze sırasında atılan kayıt sayısı |
-| 0x40EC | RX0_LAST_WORD | RO | 0x00000000 | Alınan son geçerli Word |
+| 0x40EC | RX0_LAST_WORD | RO | 0x00000000 | Alınan son geçerli Word (TX_WORD ile aynı bit düzeni; 32 bit tek okumada da okunur) |
 | 0x4100 | RX0_WORD_RADDR | RW | 0x00000000 | Word RAM başlangıç okuma adresi (yazınca pointer yüklenir) |
 | 0x4104 | RX0_WORD_RD_TS_MSB | RO | 0x00000000 | Word kaydı Timestamp MSB |
 | 0x4108 | RX0_WORD_RD_TS_LSB | RO | 0x00000000 | Word kaydı Timestamp LSB |
 | 0x410C | RX0_WORD_RD_DATA | RO | 0x00000000 | Word kaydı 32-bit veri |
 | 0x4110 | RX0_WORD_RD_GAP | RO | 0x00000000 | Word kaydı önceki Gap süresi (clk) |
 | 0x4114 | RX0_WORD_RD_GAP_ERR | RO | 0x00000000 | Word kaydı Gap gürültüsü, glitch clk (okununca pointer +1) |
+| 0x4118 | RX0_WORD_STREAM | RO | 0x00000000 | Word akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); 5. okumada pointer +1. Sabit adresli burst R(5N) N kaydı okur |
 | 0x4120 | RX0_ERR_RADDR | RW | 0x00000000 | Error RAM başlangıç okuma adresi (yazınca pointer yüklenir) |
 | 0x4124 | RX0_ERR_RD_TS_MSB | RO | 0x00000000 | Error kaydı Timestamp MSB |
 | 0x4128 | RX0_ERR_RD_TS_LSB | RO | 0x00000000 | Error kaydı Timestamp LSB |
 | 0x412C | RX0_ERR_RD_INFO | RO | 0x00000000 | Error kaydı hata kodu ve konumu |
 | 0x4130 | RX0_ERR_RD_DATA | RO | 0x00000000 | Error kaydı ölçüm/beklenen veri (okununca pointer +1) |
+| 0x4134 | RX0_ERR_STREAM | RO | 0x00000000 | Error akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, INFO, DATA); 4. okumada pointer +1. Sabit adresli burst R(4N) N kaydı okur |
 | 0x4140 | RX0_BIT_RADDR | RW | 0x00000000 | Bit Diagnostic RAM başlangıç okuma adresi (yazınca pointer yüklenir) |
 | 0x4144 | RX0_BIT_RD_PULSE | RO | 0x00000000 | Bit Pulse süresi ve gürültüsü |
 | 0x4148 | RX0_BIT_RD_NULL | RO | 0x00000000 | Bit Null süresi ve gürültüsü (okununca pointer +1) |
+| 0x414C | RX0_BIT_STREAM | RO | 0x00000000 | Bit akış okuma: her okuma kaydın sıradaki parçası (PULSE, NULL; [15:0] DUR, [31:16] ERR); 2. okumada pointer +1. Sabit adresli burst R(2N) N bit kaydı okur |
 
 ### 0x00 IP_ID
 
@@ -116,11 +122,11 @@ ARINC 429 IP kimliği ('A429')
 
 ### 0x04 IP_VERSION
 
-IP sürümü (2.1.0; [23:16] major, [15:8] minor, [7:0] patch)
+IP sürümü (2.2.0; [23:16] major, [15:8] minor, [7:0] patch)
 
 | Bits | Field | Kind | Reset | Port | Description |
 |---|---|---|---|---|---|
-| [31:0] | IP_VERSION | CONST | 0x20100 | `—` | IP sürümü (2.1.0; [23:16] major, [15:8] minor, [7:0] patch) |
+| [31:0] | IP_VERSION | CONST | 0x20200 | `—` | IP sürümü (2.2.0; [23:16] major, [15:8] minor, [7:0] patch) |
 
 ### 0x08 CAPS
 
@@ -356,7 +362,7 @@ TB kanal kontrolü
 |---|---|---|---|---|---|
 | [2] | CLEAR | PULSE | 0 | `o_tb_ctrl_clear` | Sayaç ve RAM pointer'larını temizle |
 | [1] | FREEZE | RW | 0x0 | `o_tb_ctrl_freeze` | RAM okuma için dondur |
-| [0] | ENABLE | RW | 0x0 | `o_tb_ctrl_enable` | Logger kayıt etkin (0 iken Word ve hata KAYDEDİLMEZ) |
+| [0] | ENABLE | RW | 0x1 | `o_tb_ctrl_enable` | Logger kayıt etkin (reset: 1; 0 iken Word ve hata KAYDEDİLMEZ) |
 
 ### 0x804 TB_STATUS
 
@@ -495,11 +501,15 @@ Freeze sırasında atılan kayıt sayısı
 
 ### 0x8EC TB_LAST_WORD
 
-Alınan son geçerli Word
+Alınan son geçerli Word (TX_WORD ile aynı bit düzeni; 32 bit tek okumada da okunur)
 
 | Bits | Field | Kind | Reset | Port | Description |
 |---|---|---|---|---|---|
-| [31:0] | TB_LAST_WORD | RO | 0 | `i_tb_last_word` | Alınan son geçerli Word |
+| [31] | PARITY | RO | 0 | `i_tb_last_word_parity` | Parity biti (hattan geldiği gibi) |
+| [30:29] | SSM | RO | 0 | `i_tb_last_word_ssm` | SSM |
+| [28:10] | DATA | RO | 0 | `i_tb_last_word_data` | Data (19-bit) |
+| [9:8] | SDI | RO | 0 | `i_tb_last_word_sdi` | SDI |
+| [7:0] | LABEL_VAL | RO | 0 | `i_tb_last_word_label_val` | Label (octal, TX_WORD.LABEL_VAL ile aynı sıra; hattaki ters sıra çevrilmiş) |
 
 ### 0x900 TB_WORD_RADDR
 
@@ -553,6 +563,16 @@ Word kaydı Gap gürültüsü, glitch clk (okununca pointer +1)
 
 Strobes: `o_tb_word_rd_gap_err_rd`
 
+### 0x918 TB_WORD_STREAM
+
+Word akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); 5. okumada pointer +1. Sabit adresli burst R(5N) N kaydı okur
+
+| Bits | Field | Kind | Reset | Port | Description |
+|---|---|---|---|---|---|
+| [31:0] | TB_WORD_STREAM | RO | 0 | `i_tb_word_stream` | Word akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); 5. okumada pointer +1. Sabit adresli burst R(5N) N kaydı okur |
+
+Strobes: `o_tb_word_stream_rd`
+
 ### 0x920 TB_ERR_RADDR
 
 Error RAM başlangıç okuma adresi (yazınca pointer yüklenir)
@@ -598,6 +618,16 @@ Error kaydı ölçüm/beklenen veri (okununca pointer +1)
 
 Strobes: `o_tb_err_rd_data_rd`
 
+### 0x934 TB_ERR_STREAM
+
+Error akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, INFO, DATA); 4. okumada pointer +1. Sabit adresli burst R(4N) N kaydı okur
+
+| Bits | Field | Kind | Reset | Port | Description |
+|---|---|---|---|---|---|
+| [31:0] | TB_ERR_STREAM | RO | 0 | `i_tb_err_stream` | Error akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, INFO, DATA); 4. okumada pointer +1. Sabit adresli burst R(4N) N kaydı okur |
+
+Strobes: `o_tb_err_stream_rd`
+
 ### 0x940 TB_BIT_RADDR
 
 Bit Diagnostic RAM başlangıç okuma adresi (yazınca pointer yüklenir)
@@ -628,6 +658,16 @@ Bit Null süresi ve gürültüsü (okununca pointer +1)
 | [15:0] | DUR | RO | 0 | `i_tb_bit_rd_null_dur` | Bit Null süresi (clk) |
 
 Strobes: `o_tb_bit_rd_null_rd`
+
+### 0x94C TB_BIT_STREAM
+
+Bit akış okuma: her okuma kaydın sıradaki parçası (PULSE, NULL; [15:0] DUR, [31:16] ERR); 2. okumada pointer +1. Sabit adresli burst R(2N) N bit kaydı okur
+
+| Bits | Field | Kind | Reset | Port | Description |
+|---|---|---|---|---|---|
+| [31:0] | TB_BIT_STREAM | RO | 0 | `i_tb_bit_stream` | Bit akış okuma: her okuma kaydın sıradaki parçası (PULSE, NULL; [15:0] DUR, [31:16] ERR); 2. okumada pointer +1. Sabit adresli burst R(2N) N bit kaydı okur |
+
+Strobes: `o_tb_bit_stream_rd`
 
 ### 0x9C0 TB_CHK_CTRL
 
@@ -679,7 +719,7 @@ RX0 kanal kontrolü
 |---|---|---|---|---|---|
 | [2] | CLEAR | PULSE | 0 | `o_rx0_ctrl_clear` | Sayaç ve RAM pointer'larını temizle |
 | [1] | FREEZE | RW | 0x0 | `o_rx0_ctrl_freeze` | RAM okuma için dondur |
-| [0] | ENABLE | RW | 0x0 | `o_rx0_ctrl_enable` | Logger kayıt etkin (0 iken Word ve hata KAYDEDİLMEZ) |
+| [0] | ENABLE | RW | 0x1 | `o_rx0_ctrl_enable` | Logger kayıt etkin (reset: 1; 0 iken Word ve hata KAYDEDİLMEZ) |
 
 ### 0x4004 RX0_STATUS
 
@@ -818,11 +858,15 @@ Freeze sırasında atılan kayıt sayısı
 
 ### 0x40EC RX0_LAST_WORD
 
-Alınan son geçerli Word
+Alınan son geçerli Word (TX_WORD ile aynı bit düzeni; 32 bit tek okumada da okunur)
 
 | Bits | Field | Kind | Reset | Port | Description |
 |---|---|---|---|---|---|
-| [31:0] | RX0_LAST_WORD | RO | 0 | `i_rx0_last_word` | Alınan son geçerli Word |
+| [31] | PARITY | RO | 0 | `i_rx0_last_word_parity` | Parity biti (hattan geldiği gibi) |
+| [30:29] | SSM | RO | 0 | `i_rx0_last_word_ssm` | SSM |
+| [28:10] | DATA | RO | 0 | `i_rx0_last_word_data` | Data (19-bit) |
+| [9:8] | SDI | RO | 0 | `i_rx0_last_word_sdi` | SDI |
+| [7:0] | LABEL_VAL | RO | 0 | `i_rx0_last_word_label_val` | Label (octal, TX_WORD.LABEL_VAL ile aynı sıra; hattaki ters sıra çevrilmiş) |
 
 ### 0x4100 RX0_WORD_RADDR
 
@@ -876,6 +920,16 @@ Word kaydı Gap gürültüsü, glitch clk (okununca pointer +1)
 
 Strobes: `o_rx0_word_rd_gap_err_rd`
 
+### 0x4118 RX0_WORD_STREAM
+
+Word akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); 5. okumada pointer +1. Sabit adresli burst R(5N) N kaydı okur
+
+| Bits | Field | Kind | Reset | Port | Description |
+|---|---|---|---|---|---|
+| [31:0] | RX0_WORD_STREAM | RO | 0 | `i_rx0_word_stream` | Word akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, DATA, GAP, GAP_ERR); 5. okumada pointer +1. Sabit adresli burst R(5N) N kaydı okur |
+
+Strobes: `o_rx0_word_stream_rd`
+
 ### 0x4120 RX0_ERR_RADDR
 
 Error RAM başlangıç okuma adresi (yazınca pointer yüklenir)
@@ -921,6 +975,16 @@ Error kaydı ölçüm/beklenen veri (okununca pointer +1)
 
 Strobes: `o_rx0_err_rd_data_rd`
 
+### 0x4134 RX0_ERR_STREAM
+
+Error akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, INFO, DATA); 4. okumada pointer +1. Sabit adresli burst R(4N) N kaydı okur
+
+| Bits | Field | Kind | Reset | Port | Description |
+|---|---|---|---|---|---|
+| [31:0] | RX0_ERR_STREAM | RO | 0 | `i_rx0_err_stream` | Error akış okuma: her okuma kaydın sıradaki parçası (TS_MSB, TS_LSB, INFO, DATA); 4. okumada pointer +1. Sabit adresli burst R(4N) N kaydı okur |
+
+Strobes: `o_rx0_err_stream_rd`
+
 ### 0x4140 RX0_BIT_RADDR
 
 Bit Diagnostic RAM başlangıç okuma adresi (yazınca pointer yüklenir)
@@ -951,6 +1015,16 @@ Bit Null süresi ve gürültüsü (okununca pointer +1)
 | [15:0] | DUR | RO | 0 | `i_rx0_bit_rd_null_dur` | Bit Null süresi (clk) |
 
 Strobes: `o_rx0_bit_rd_null_rd`
+
+### 0x414C RX0_BIT_STREAM
+
+Bit akış okuma: her okuma kaydın sıradaki parçası (PULSE, NULL; [15:0] DUR, [31:16] ERR); 2. okumada pointer +1. Sabit adresli burst R(2N) N bit kaydı okur
+
+| Bits | Field | Kind | Reset | Port | Description |
+|---|---|---|---|---|---|
+| [31:0] | RX0_BIT_STREAM | RO | 0 | `i_rx0_bit_stream` | Bit akış okuma: her okuma kaydın sıradaki parçası (PULSE, NULL; [15:0] DUR, [31:16] ERR); 2. okumada pointer +1. Sabit adresli burst R(2N) N bit kaydı okur |
+
+Strobes: `o_rx0_bit_stream_rd`
 
 ## Field kinds
 

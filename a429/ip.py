@@ -15,6 +15,8 @@ from .regs import RegMap, RX_CONFIG_SPECS, channel_label, channel_prefix
 
 DEFAULT_OUT_DIR = os.path.join(os.path.expanduser("~"), "ARINC429_okumalar")
 BATCH_RECORDS = 16
+STREAM_BURST_WORDS = 1024   # akış okumasında tek hexbus burst'ündeki en fazla okuma (ilerleme / durdurma aralığı)
+STREAM_MIN_VERSION = (2, 2, 0)   # WORD/ERR/BIT_STREAM register'ları bu IP sürümünden itibaren var
 CFG_MODE_NAMES = {0: "High Speed (Preset)", 1: "Low Speed (Preset)", 2: "Custom"}
 
 
@@ -618,9 +620,55 @@ def read_channel(
         has_drop = rm.has(p + "DROP_CNT")
         if has_drop:
             head_regs.append(p + "DROP_CNT")
+        has_ver = rm.has("IP_VERSION")
+        if has_ver:
+            head_regs.append("IP_VERSION")
         hvals = bus.batch([("read", rm.offset(r)) for r in head_regs], quiet=quiet)
         wtot, etot, lsb, msb = hvals[0], hvals[1], hvals[2], hvals[3]
         drop_cnt = hvals[4] if has_drop else None
+        hw_ver = None
+        if has_ver and hvals[-1] is not None:
+            v = int(hvals[-1])
+            hw_ver = ((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF)
+
+        # Akış okuma (IP >= 2.2): sabit adresli tek burst ile kayıtlar arka arkaya okunur. Eski IP,
+        # eski harita veya burst'süz bağlantıda kayıt başına bir batch (RD_* register'ları) kullanılır.
+        stream_ok = (hasattr(bus, "read_burst") and hw_ver is not None and hw_ver >= STREAM_MIN_VERSION
+                     and all(rm.has(p + r) for r in ("WORD_STREAM", "ERR_STREAM", "BIT_STREAM")))
+        mode = {"stream": stream_ok}
+
+        def read_records(rec: RecordReader, raddr_off: int, raddr_val: int, stream_reg: str, n: int, on_chunk):
+            """n kaydı okur; on_chunk(j0, [çözülmüş kayıt, ...]) her parça için çağrılır."""
+            k = len(rec)
+            bus.write(raddr_off, raddr_val, quiet=quiet)
+            j = 0
+            if mode["stream"]:
+                off = rm.offset(p + stream_reg)
+                per = max(1, STREAM_BURST_WORDS // k)
+                while j < n:
+                    check_stop()
+                    m = min(per, n - j)
+                    try:
+                        raw = bus.read_burst(offset=off, count=m * k, inc=False, quiet=quiet)
+                    except Exception as e:
+                        if j > 0:
+                            raise
+                        # Bağlantı burst desteklemiyor (eski AXIL Studio): kayıt başına okumaya dön
+                        mode["stream"] = False
+                        if log:
+                            log(f"[RX Okuma · {ch}] Akış burst'ü kullanılamadı ({e}); kayıt başına okumaya geçildi.")
+                        bus.write(raddr_off, raddr_val, quiet=quiet)
+                        break
+                    if len(raw) != m * k:
+                        raise IpError(f"{p}{stream_reg}: {m * k} okuma beklendi, {len(raw)} geldi")
+                    on_chunk(j, [rec.decode(raw[i * k:(i + 1) * k]) for i in range(m)])
+                    j += m
+            while j < n:
+                check_stop()
+                m = min(BATCH_RECORDS, n - j)
+                res = bus.batch([("read", r) for _ in range(m) for r in rec.offsets], quiet=quiet)
+                on_chunk(j, [rec.decode(res[i * k:(i + 1) * k]) for i in range(m)])
+                j += m
 
         wfull = min(wtot, wdepth)
         wstart = wtot % wdepth if wtot > wdepth else 0
@@ -640,19 +688,16 @@ def read_channel(
         w_rec = RecordReader(rm, [p + s for s in ("WORD_RD_TS_MSB", "WORD_RD_TS_LSB", "WORD_RD_DATA", "WORD_RD_GAP", "WORD_RD_GAP_ERR")])
         if wn > 0:
             first_waddr = (wstart + wfull - wn) % wdepth
-            bus.write(w_raddr, first_waddr, quiet=quiet)
-            k = len(w_rec)
-            for base_j in range(0, wn, BATCH_RECORDS):
-                check_stop()
-                chunk = list(range(base_j, min(wn, base_j + BATCH_RECORDS)))
-                ops = [("read", r) for _ in chunk for r in w_rec.offsets]
-                res = bus.batch(ops, quiet=quiet)
-                for idx, j in enumerate(chunk):
-                    wno = wtot - wn + j
-                    addr = (first_waddr + j) % wdepth
-                    words.append({"no": wno, "addr": addr, "w": w_rec.decode(res[idx * k : idx * k + k])})
-                done += len(chunk)
-                prog(done, total, f"{ch} Word {done}/{wn}")
+
+            def on_words(j0, recs):
+                nonlocal done
+                for i, w in enumerate(recs):
+                    j = j0 + i
+                    words.append({"no": wtot - wn + j, "addr": (first_waddr + j) % wdepth, "w": w})
+                done += len(recs)
+                prog(done, total, f"{ch} Word {len(words)}/{wn}")
+
+            read_records(w_rec, w_raddr, first_waddr, "WORD_STREAM", wn, on_words)
             words.reverse()
 
         # --- Error RAM (1 kez başlangıç ERR_RADDR yazılır, ERR_RD_DATA rd_strobe ile +1 ilerler)
@@ -660,18 +705,15 @@ def read_channel(
         e_rec = RecordReader(rm, [p + s for s in ("ERR_RD_TS_MSB", "ERR_RD_TS_LSB", "ERR_RD_CODE", "ERR_RD_ADDR", "ERR_RD_DATA")])
         if en > 0:
             first_eaddr = (estart + efull - en) % edepth
-            bus.write(e_raddr, first_eaddr, quiet=quiet)
-            k = len(e_rec)
-            for base_j in range(0, en, BATCH_RECORDS):
-                check_stop()
-                chunk = list(range(base_j, min(en, base_j + BATCH_RECORDS)))
-                ops = [("read", r) for _ in chunk for r in e_rec.offsets]
-                res = bus.batch(ops, quiet=quiet)
-                for idx, j in enumerate(chunk):
-                    addr = (first_eaddr + j) % edepth
-                    errors.append({"addr": addr, "w": e_rec.decode(res[idx * k : idx * k + k])})
-                done += len(chunk)
+
+            def on_errors(j0, recs):
+                nonlocal done
+                for i, w in enumerate(recs):
+                    errors.append({"addr": (first_eaddr + j0 + i) % edepth, "w": w})
+                done += len(recs)
                 prog(done, total, f"{ch} Error {len(errors)}/{en}")
+
+            read_records(e_rec, e_raddr, first_eaddr, "ERR_STREAM", en, on_errors)
             errors.reverse()
 
         # --- Bit Diagnostic RAM (1 kez başlangıç BIT_RADDR yazılır, BIT_RD_NULL_ERR rd_strobe ile +1 ilerler)
@@ -686,20 +728,18 @@ def read_channel(
         if total_bits > 0:
             first_wno = wtot - bn
             first_widx = first_wno % bit_words
-            bus.write(b_raddr, (first_widx << word_lsb) | (0 << bit_lsb), quiet=quiet)
             raw_bits = []
-            k = len(b_rec)
-            for base_kb in range(0, total_bits, BATCH_RECORDS * 2):
-                check_stop()
-                chunk = list(range(base_kb, min(total_bits, base_kb + BATCH_RECORDS * 2)))
-                ops = [("read", r) for _ in chunk for r in b_rec.offsets]
-                res = bus.batch(ops, quiet=quiet)
-                for idx, kb in enumerate(chunk):
-                    wno, bno = first_wno + kb // 32, kb % 32
-                    raw_bits.append({"word": wno, "bit": bno, "w": b_rec.decode(res[idx * k : idx * k + k])})
-                done += len(chunk)
+
+            def on_bits(j0, recs):
+                nonlocal done
+                for i, w in enumerate(recs):
+                    kb = j0 + i
+                    raw_bits.append({"word": first_wno + kb // 32, "bit": kb % 32, "w": w})
+                done += len(recs)
                 last_b = raw_bits[-1]
                 prog(done, total, f"{ch} Bit Diagnostic: Word {last_b['word']}, Bit {last_b['bit'] + 1}")
+
+            read_records(b_rec, b_raddr, (first_widx << word_lsb) | (0 << bit_lsb), "BIT_STREAM", total_bits, on_bits)
             # En yeni Word önce, her Word içinde bit 0..31 sırasıyla
             for wi in range(bn - 1, -1, -1):
                 bits.extend(raw_bits[wi * 32 : (wi + 1) * 32])
@@ -713,7 +753,8 @@ def read_channel(
             recs = wn + en + bn * 32
             log(f"[RX Okuma · {ch}] Tamamlandı: {wn} Word, {en} Error, {bn} Word Bit Diagnostic · "
                 f"{el:.2f} s · {recs:,} kayıt, {recs / el:,.0f} kayıt/s ({1000 * el / max(1, recs):.1f} ms/kayıt; "
-                f"her kayıt tek hexbus burst'ü).")
+                + ("akış burst'ü: RAM başına sabit adresli burst)." if mode["stream"]
+                   else "kayıt başına bir batch)."))
 
         summary = {
             "total_word_cnt": wtot,

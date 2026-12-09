@@ -32,7 +32,7 @@
           "lsb": 0,
           "width": 32,
           "kind": "CONST",
-          "reset": "0x20100",
+          "reset": "0x20200",
           "irq": false,
           "sync": false
         }
@@ -690,7 +690,7 @@
           "lsb": 0,
           "width": 1,
           "kind": "RW",
-          "reset": "0x0",
+          "reset": "0x1",
           "irq": false,
           "sync": false
         },
@@ -1111,9 +1111,45 @@
       "rd_strobe": false,
       "fields": [
         {
-          "name": "TB_LAST_WORD",
+          "name": "LABEL_VAL",
           "lsb": 0,
-          "width": 32,
+          "width": 8,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        },
+        {
+          "name": "SDI",
+          "lsb": 8,
+          "width": 2,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        },
+        {
+          "name": "DATA",
+          "lsb": 10,
+          "width": 19,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        },
+        {
+          "name": "SSM",
+          "lsb": 29,
+          "width": 2,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        },
+        {
+          "name": "PARITY",
+          "lsb": 31,
+          "width": 1,
           "kind": "RO",
           "reset": "0x0",
           "irq": false,
@@ -1224,6 +1260,23 @@
       ]
     },
     {
+      "name": "TB_WORD_STREAM",
+      "offset": "0x918",
+      "wr_strobe": false,
+      "rd_strobe": true,
+      "fields": [
+        {
+          "name": "TB_WORD_STREAM",
+          "lsb": 0,
+          "width": 32,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        }
+      ]
+    },
+    {
       "name": "TB_ERR_RADDR",
       "offset": "0x920",
       "wr_strobe": true,
@@ -1318,6 +1371,23 @@
       ]
     },
     {
+      "name": "TB_ERR_STREAM",
+      "offset": "0x934",
+      "wr_strobe": false,
+      "rd_strobe": true,
+      "fields": [
+        {
+          "name": "TB_ERR_STREAM",
+          "lsb": 0,
+          "width": 32,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        }
+      ]
+    },
+    {
       "name": "TB_BIT_RADDR",
       "offset": "0x940",
       "wr_strobe": true,
@@ -1388,6 +1458,23 @@
           "name": "ERR",
           "lsb": 16,
           "width": 16,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        }
+      ]
+    },
+    {
+      "name": "TB_BIT_STREAM",
+      "offset": "0x94C",
+      "wr_strobe": false,
+      "rd_strobe": true,
+      "fields": [
+        {
+          "name": "TB_BIT_STREAM",
+          "lsb": 0,
+          "width": 32,
           "kind": "RO",
           "reset": "0x0",
           "irq": false,
@@ -1509,7 +1596,7 @@
           "lsb": 0,
           "width": 1,
           "kind": "RW",
-          "reset": "0x0",
+          "reset": "0x1",
           "irq": false,
           "sync": false
         },
@@ -1930,9 +2017,45 @@
       "rd_strobe": false,
       "fields": [
         {
-          "name": "RX0_LAST_WORD",
+          "name": "LABEL_VAL",
           "lsb": 0,
-          "width": 32,
+          "width": 8,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        },
+        {
+          "name": "SDI",
+          "lsb": 8,
+          "width": 2,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        },
+        {
+          "name": "DATA",
+          "lsb": 10,
+          "width": 19,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        },
+        {
+          "name": "SSM",
+          "lsb": 29,
+          "width": 2,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        },
+        {
+          "name": "PARITY",
+          "lsb": 31,
+          "width": 1,
           "kind": "RO",
           "reset": "0x0",
           "irq": false,
@@ -2043,6 +2166,23 @@
       ]
     },
     {
+      "name": "RX0_WORD_STREAM",
+      "offset": "0x4118",
+      "wr_strobe": false,
+      "rd_strobe": true,
+      "fields": [
+        {
+          "name": "RX0_WORD_STREAM",
+          "lsb": 0,
+          "width": 32,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        }
+      ]
+    },
+    {
       "name": "RX0_ERR_RADDR",
       "offset": "0x4120",
       "wr_strobe": true,
@@ -2137,6 +2277,23 @@
       ]
     },
     {
+      "name": "RX0_ERR_STREAM",
+      "offset": "0x4134",
+      "wr_strobe": false,
+      "rd_strobe": true,
+      "fields": [
+        {
+          "name": "RX0_ERR_STREAM",
+          "lsb": 0,
+          "width": 32,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        }
+      ]
+    },
+    {
       "name": "RX0_BIT_RADDR",
       "offset": "0x4140",
       "wr_strobe": true,
@@ -2207,6 +2364,23 @@
           "name": "ERR",
           "lsb": 16,
           "width": 16,
+          "kind": "RO",
+          "reset": "0x0",
+          "irq": false,
+          "sync": false
+        }
+      ]
+    },
+    {
+      "name": "RX0_BIT_STREAM",
+      "offset": "0x414C",
+      "wr_strobe": false,
+      "rd_strobe": true,
+      "fields": [
+        {
+          "name": "RX0_BIT_STREAM",
+          "lsb": 0,
+          "width": 32,
           "kind": "RO",
           "reset": "0x0",
           "irq": false,

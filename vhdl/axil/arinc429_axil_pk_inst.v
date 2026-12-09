@@ -76,7 +76,11 @@ arinc429_axil_pk u_arinc429_axil_pk (
     .i_tb_word_cnt       (),  // input [31:0]
     .i_tb_err_cnt        (),  // input [31:0]
     .i_tb_drop_cnt       (),  // input [31:0]
-    .i_tb_last_word      (),  // input [31:0]
+    .i_tb_last_word_label_val(),  // input [7:0]
+    .i_tb_last_word_sdi  (),  // input [1:0]
+    .i_tb_last_word_data (),  // input [18:0]
+    .i_tb_last_word_ssm  (),  // input [1:0]
+    .i_tb_last_word_parity(),  // input
     .o_tb_word_raddr     (),  // output [7:0]
     .o_tb_word_raddr_wr  (),  // output
     .i_tb_word_rd_ts_msb (),  // input [31:0]
@@ -85,6 +89,8 @@ arinc429_axil_pk u_arinc429_axil_pk (
     .i_tb_word_rd_gap    (),  // input [31:0]
     .i_tb_word_rd_gap_err(),  // input [15:0]
     .o_tb_word_rd_gap_err_rd(),  // output
+    .i_tb_word_stream    (),  // input [31:0]
+    .o_tb_word_stream_rd (),  // output
     .o_tb_err_raddr      (),  // output [7:0]
     .o_tb_err_raddr_wr   (),  // output
     .i_tb_err_rd_ts_msb  (),  // input [31:0]
@@ -93,6 +99,8 @@ arinc429_axil_pk u_arinc429_axil_pk (
     .i_tb_err_rd_info_addr(),  // input [15:0]
     .i_tb_err_rd_data    (),  // input [31:0]
     .o_tb_err_rd_data_rd (),  // output
+    .i_tb_err_stream     (),  // input [31:0]
+    .o_tb_err_stream_rd  (),  // output
     .o_tb_bit_raddr_bit_idx(),  // output [4:0]
     .o_tb_bit_raddr_word_idx(),  // output [2:0]
     .o_tb_bit_raddr_wr   (),  // output
@@ -101,6 +109,8 @@ arinc429_axil_pk u_arinc429_axil_pk (
     .i_tb_bit_rd_null_dur(),  // input [15:0]
     .i_tb_bit_rd_null_err(),  // input [15:0]
     .o_tb_bit_rd_null_rd (),  // output
+    .i_tb_bit_stream     (),  // input [31:0]
+    .o_tb_bit_stream_rd  (),  // output
     .o_tb_chk_ctrl_enable(),  // output
     .o_tb_chk_ctrl_clear (),  // output
     .o_tb_chk_timeout    (),  // output [31:0]
@@ -141,7 +151,11 @@ arinc429_axil_pk u_arinc429_axil_pk (
     .i_rx0_word_cnt      (),  // input [31:0]
     .i_rx0_err_cnt       (),  // input [31:0]
     .i_rx0_drop_cnt      (),  // input [31:0]
-    .i_rx0_last_word     (),  // input [31:0]
+    .i_rx0_last_word_label_val(),  // input [7:0]
+    .i_rx0_last_word_sdi (),  // input [1:0]
+    .i_rx0_last_word_data(),  // input [18:0]
+    .i_rx0_last_word_ssm (),  // input [1:0]
+    .i_rx0_last_word_parity(),  // input
     .o_rx0_word_raddr    (),  // output [7:0]
     .o_rx0_word_raddr_wr (),  // output
     .i_rx0_word_rd_ts_msb(),  // input [31:0]
@@ -150,6 +164,8 @@ arinc429_axil_pk u_arinc429_axil_pk (
     .i_rx0_word_rd_gap   (),  // input [31:0]
     .i_rx0_word_rd_gap_err(),  // input [15:0]
     .o_rx0_word_rd_gap_err_rd(),  // output
+    .i_rx0_word_stream   (),  // input [31:0]
+    .o_rx0_word_stream_rd(),  // output
     .o_rx0_err_raddr     (),  // output [7:0]
     .o_rx0_err_raddr_wr  (),  // output
     .i_rx0_err_rd_ts_msb (),  // input [31:0]
@@ -158,6 +174,8 @@ arinc429_axil_pk u_arinc429_axil_pk (
     .i_rx0_err_rd_info_addr(),  // input [15:0]
     .i_rx0_err_rd_data   (),  // input [31:0]
     .o_rx0_err_rd_data_rd(),  // output
+    .i_rx0_err_stream    (),  // input [31:0]
+    .o_rx0_err_stream_rd (),  // output
     .o_rx0_bit_raddr_bit_idx(),  // output [4:0]
     .o_rx0_bit_raddr_word_idx(),  // output [2:0]
     .o_rx0_bit_raddr_wr  (),  // output
@@ -166,6 +184,8 @@ arinc429_axil_pk u_arinc429_axil_pk (
     .i_rx0_bit_rd_null_dur(),  // input [15:0]
     .i_rx0_bit_rd_null_err(),  // input [15:0]
     .o_rx0_bit_rd_null_rd(),  // output
+    .i_rx0_bit_stream    (),  // input [31:0]
+    .o_rx0_bit_stream_rd (),  // output
     .SLAVE_AXI_REQ       (),  // input [110:0]
     .SLAVE_AXI_RSP       ()   // output [40:0]
 );

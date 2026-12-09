@@ -120,6 +120,9 @@ package a429_pkg is
         bit_raddr_word   : std_logic_vector(7 downto 0);    -- BIT_RADDR.WORD_IDX: Bit Diagnostic Word indeksi
         bit_raddr_wr     : std_logic;                       -- BIT_RADDR yazıldı
         bit_rd_last      : std_logic;                       -- BIT_RD_NULL okundu (işaretçi +1)
+        word_stream_rd   : std_logic;                       -- WORD_STREAM okundu (parça +1, 5. parçada işaretçi +1)
+        err_stream_rd    : std_logic;                       -- ERR_STREAM okundu (parça +1, 4. parçada işaretçi +1)
+        bit_stream_rd    : std_logic;                       -- BIT_STREAM okundu (parça +1, 2. parçada işaretçi +1)
         chk_enable       : std_logic;                       -- CHK_CTRL.ENABLE (yalnızca TX BIT)
         chk_clear        : std_logic;                       -- CHK_CTRL.CLEAR darbesi: checker FIFO'sunu boşalt
         chk_timeout      : std_logic_vector(31 downto 0);   -- CHK_TIMEOUT: NO_ECHO süresi (clk, 0 = kapalı)
@@ -155,6 +158,9 @@ package a429_pkg is
         bit_rd_pulse_err : std_logic_vector(15 downto 0);   -- okunan bit kaydı: pulse glitch clk toplamı
         bit_rd_null      : std_logic_vector(15 downto 0);   -- okunan bit kaydı: null süresi (clk)
         bit_rd_null_err  : std_logic_vector(15 downto 0);   -- okunan bit kaydı: null glitch clk toplamı
+        word_stream      : std_logic_vector(31 downto 0);   -- WORD_STREAM: Word kaydının sıradaki 32-bit parçası
+        err_stream       : std_logic_vector(31 downto 0);   -- ERR_STREAM: Error kaydının sıradaki 32-bit parçası
+        bit_stream       : std_logic_vector(31 downto 0);   -- BIT_STREAM: Bit kaydının sıradaki 32-bit parçası
         chk_ok_cnt       : std_logic_vector(31 downto 0);   -- CHK_OK_CNT: checker'da eşleşen Word sayısı
         chk_err_cnt      : std_logic_vector(31 downto 0);   -- CHK_ERR_CNT: checker hata sayısı
         chk_fifo_level   : std_logic_vector(3 downto 0);    -- CHK_STATUS.FIFO_LEVEL: beklenen Word FIFO doluluğu
@@ -241,6 +247,9 @@ package a429_pkg is
         bit_raddr_word => (others => '0'),
         bit_raddr_wr   => '0',
         bit_rd_last    => '0',
+        word_stream_rd => '0',
+        err_stream_rd  => '0',
+        bit_stream_rd  => '0',
         chk_enable     => '0',
         chk_clear      => '0',
         chk_timeout    => (others => '0')

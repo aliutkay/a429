@@ -15,6 +15,14 @@ def build_sim_ip_dict(num_rx: int = 1, has_tx: bool = True, has_txbit: bool = Tr
     return ip
 
 
+# Akış (stream) register'ı -> her okumada sırayla döndürdüğü kayıt register'ları (IP 2.2)
+_STREAM_PARTS = {
+    "WORD_STREAM": ("WORD_RD_TS_MSB", "WORD_RD_TS_LSB", "WORD_RD_DATA", "WORD_RD_GAP", "WORD_RD_GAP_ERR"),
+    "ERR_STREAM": ("ERR_RD_TS_MSB", "ERR_RD_TS_LSB", "ERR_RD_INFO", "ERR_RD_DATA"),
+    "BIT_STREAM": ("BIT_RD_PULSE", "BIT_RD_NULL"),
+}
+
+
 class _SimChannel:
     def __init__(self, n_words: int, n_err: int, seed: int):
         rnd = random.Random(seed)
@@ -22,6 +30,7 @@ class _SimChannel:
         self.etot = n_err
         self.drop = 0
         self.w_ptr = 0
+        self.parts = {"WORD_STREAM": 0, "ERR_STREAM": 0, "BIT_STREAM": 0}   # akış okuma parça sayaçları
         self.e_ptr = 0
         self.b_ptr = 0
         self.wmem: dict[int, list[int]] = {}
@@ -220,6 +229,12 @@ class SimClient:
             if not name.startswith(p):
                 continue
             suf = name[len(p):]
+            if suf in _STREAM_PARTS and self.rm.has(name):
+                seq = _STREAM_PARTS[suf]
+                part = sim.parts[suf]
+                val = self.read(self.rm.offset(p + seq[part]), quiet=True)
+                sim.parts[suf] = (part + 1) % len(seq)
+                return val
             if suf == "WORD_CNT":
                 return sim.wtot
             if suf == "ERR_CNT":
@@ -321,20 +336,24 @@ class SimClient:
                     sim.etot = 0
                     sim.drop = 0
                     sim.w_ptr = 0; sim.e_ptr = 0; sim.b_ptr = 0
+                    sim.parts = dict.fromkeys(sim.parts, 0)
                     sim.wmem.clear(); sim.emem.clear(); sim.bmem.clear()
                 self._regs[off] = v & ~4
                 return
             if name == p + "WORD_RADDR":
                 self._regs[off] = v & 0xFF
                 sim.w_ptr = v & 0xFF
+                sim.parts["WORD_STREAM"] = 0
                 return
             if name == p + "ERR_RADDR":
                 self._regs[off] = v & 0xFF
                 sim.e_ptr = v & 0xFF
+                sim.parts["ERR_STREAM"] = 0
                 return
             if name == p + "BIT_RADDR":
                 self._regs[off] = v
                 sim.b_ptr = (((v >> 8) & 0x7) << 5) | (v & 0x1F)
+                sim.parts["BIT_STREAM"] = 0
                 return
             if name == p + "CFG":
                 apply = self.rm.field(p + "CFG", "APPLY")

@@ -1,7 +1,8 @@
 // tb_arinc429_ip_loopback.v: arinc429_ip (HDL Designer paketli top) TX -> RX0 loopback entegrasyon testi.
-// Gruplanmış register haritası (IP 2.0.0) ile uçtan uca:
-//   A) RX0_CTRL.ENABLE=0  : Word gelse de WORD_CNT / ERR_CNT artmaz (logger kapalı)
-//   B) ENABLE=1           : 3 Word alınır, LAST_WORD, Word RAM ve BIT_RD_PULSE/NULL (DUR|ERR) doğru
+// Gruplanmış register haritası (IP 2.2.0) ile uçtan uca:
+//   A) RX0_CTRL reset 0x1 (logger açık); ENABLE=0 yazılınca Word gelse de WORD_CNT / ERR_CNT artmaz
+//   B) ENABLE=1           : 3 Word alınır, LAST_WORD, Word RAM ve BIT_RD_PULSE/NULL (DUR|ERR) doğru;
+//                           WORD_STREAM / BIT_STREAM sabit adresten ardışık okuma ile RAM'i baştan okur
 //   C) Ters hat (boşta 11): STATUS.LINE_HIGH=LINE_LOW=1, SYNC_WAIT=1; geçiş 1 kez BUS_FAULT,
 //                           sonrasında Word de yeni hata da yok (yalnızca SYNC_WAIT gösterir)
 //   D) Hat düzelince      : SYNC_WAIT=0, alım devam eder
@@ -11,7 +12,8 @@ module tb_arinc429_ip_loopback;
   localparam TX_CTRL = 32'h0400, TX_WORD = 32'h0404, TX_SEND = 32'h0408, TX_WORD_CNT = 32'h0484;
   localparam RX_CTRL = 32'h4000, RX_STATUS = 32'h4004, RX_WORD_CNT = 32'h40E0, RX_ERR_CNT = 32'h40E4,
              RX_LAST = 32'h40EC, RX_WRADDR = 32'h4100, RX_WDATA = 32'h410C, RX_GAPERR = 32'h4114,
-             RX_BRADDR = 32'h4140, RX_BPULSE = 32'h4144, RX_BNULL = 32'h4148;
+             RX_BRADDR = 32'h4140, RX_BPULSE = 32'h4144, RX_BNULL = 32'h4148,
+             RX_WSTREAM = 32'h4118, RX_BSTREAM = 32'h414C, RX_WTSLSB = 32'h4108;
   localparam [31:0] W_EXP = (32'h12345 << 10) | 32'hA5;   // parity biti (bit 31) Odd için 0
 
   reg clk = 0, rstn = 0; always #10 clk = ~clk;              // 50 MHz
@@ -38,7 +40,8 @@ module tb_arinc429_ip_loopback;
   task send_words(input integer n); integer k; begin
     for (k = 0; k < n; k = k + 1) begin wr(TX_SEND, 1); repeat (25000) @(posedge clk); end end endtask  // ~500 us/Word
 
-  reg [31:0] d, w, e, st, p, nl;
+  reg [31:0] d, w, e, st, p, nl, ts0, ts1; integer k;
+  reg [31:0] sw [0:14];
   initial begin
     repeat (5) @(posedge clk); rstn = 1;
     repeat (5000) @(posedge clk);                       // 100 us: decoder hat senkronunu alsın
@@ -46,7 +49,9 @@ module tb_arinc429_ip_loopback;
     wr(TX_WORD, (32'h1 << 31) | (32'h12345 << 10) | 32'hA5);   // Odd parity, Data, Label
     rd(TX_WORD, d); chk(d == ((32'h1 << 31) | (32'h12345 << 10) | 32'hA5), "TX_WORD alanlari tek register'da geri okundu");
 
-    // A) Logger kapalı
+    // A) Logger reset'te açık; kapatılınca kayıt yok
+    rd(RX_CTRL, d); chk(d == 32'h1, "A: RX0_CTRL reset degeri 0x1 (logger acik)");
+    wr(RX_CTRL, 32'h0);
     send_words(1);
     rd(TX_WORD_CNT, d); rd(RX_WORD_CNT, w); rd(RX_ERR_CNT, e); rd(RX_STATUS, st);
     chk(d == 1, "A: TX 1 Word gonderdi");
@@ -66,6 +71,16 @@ module tb_arinc429_ip_loopback;
     chk(nl[15:0] >= 16'd240 && nl[15:0] <= 16'd260, "B: BIT_RD_NULL.DUR ~250 clk (HS)");
     rd(RX_BPULSE, d);
     chk(d != p || d[15:0] != 0, "B: BIT_RD_NULL okununca pointer bit1'e ilerledi");
+    // Akış okuma: tek adresten 15 okuma = 3 Word kaydı
+    wr(RX_WRADDR, 0);
+    for (k = 0; k < 15; k = k + 1) rd(RX_WSTREAM, sw[k]);
+    chk(sw[2] == W_EXP && sw[7] == W_EXP && sw[12] == W_EXP, "B: WORD_STREAM 3 kaydin DATA parcalari dogru");
+    chk(sw[6] > sw[1] && sw[11] > sw[6], "B: WORD_STREAM timestamp'leri artiyor");
+    chk(sw[8] >= 32'd1000 && sw[13] >= 32'd1000, "B: WORD_STREAM GAP parcalari (Word arasi bekleme)");
+    wr(RX_WRADDR, 1); rd(RX_WTSLSB, ts1);
+    chk(ts1 == sw[6], "B: WORD_STREAM kayit 1 TS_LSB = WORD_RD_TS_LSB[1]");
+    wr(RX_BRADDR, 0); rd(RX_BSTREAM, d); rd(RX_BSTREAM, e);
+    chk(d == p && e == nl, "B: BIT_STREAM = BIT_RD_PULSE, BIT_RD_NULL");
 
     // C) Ters hat: boşta 11
     inv = 1; repeat (5000) @(posedge clk);

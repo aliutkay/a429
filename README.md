@@ -15,7 +15,7 @@ okumaları inceleme) çalışır.
    pip install -r requirements.txt
    ```
 2. **IP kütüphanesi (önerilen):** AXIL Studio → **IP Library** → *Kütüphaneler* → bu reponun kökündeki
-   `arinc429.axlib.json` dosyasını açın. Kütüphanede `ARINC429` IP'si (sürüm `2.1.0`, 94 register,
+   `arinc429.axlib.json` dosyasını açın. Kütüphanede `ARINC429` IP'si (sürüm `2.2.0`, 100 register,
    *IP arayüzü* `arinc429`, Wrapper için tam `regspec`) bulunur; *Projeye al* / *Adres haritasına ekle* ile
    projeye yerleştirin. Kütüphane `axil-interface.json` ile aynı klasörde olduğundan Debug Bridge arayüzü
    ek ayar olmadan bulur.
@@ -146,13 +146,13 @@ Kart olmadan: `--sim` dahili simülatörü ARINC trafiği üreten bir PCS içeri
 `tests/test_linecap_rtl.py` programı Icarus ile gerçek `cmd_seq` RTL'inde koşturur (`AXIL_STUDIO_DIR`
 ya da `../axil-studio`).
 
-## Register Haritası (`arinc429_ip`, IP 2.1.0)
+## Register Haritası (`arinc429_ip`, IP 2.2.0)
 
 Register haritasının **tek kaynağı** `a429/ipmap.py`'dir: `vhdl/scripts/gen_axil_spec.py` buradan AXIL Studio
 spec'ini (`.regspec.json` / `.axproj.json` / `arinc429.axlib.json`), AXIL Studio `axilgen` ile `arinc429_axil*.v`
 dosyalarını ve top VHDL port bağlantılarını üretir; uygulama ve `--sim` simülatörü aynı haritayı kullanır.
 
-İlgili küçük alanlar tek 32-bit register'da gruplanmıştır (IP 1.x'teki 128 register → 93; IP 2.1'de `TX_SCHED_COUNT` ile 94):
+İlgili küçük alanlar tek 32-bit register'da gruplanmıştır (IP 1.x'teki 128 register → 93; IP 2.1'de `TX_SCHED_COUNT` ile 94; IP 2.2'de kanal başına 3 akış register'ı ile 100):
 
 | Register | Alanlar |
 |---|---|
@@ -170,6 +170,9 @@ dosyalarını ve top VHDL port bağlantılarını üretir; uygulama ve `--sim` s
 | `{p}STATUS` | `FROZEN[4]`, `WORD_WRAP[5]`, `ERR_WRAP[6]`, `ACT_CFG[9:8]`, **`LINE_HIGH[12]`, `LINE_LOW[13]`, `SYNC_WAIT[14]`** (hat teşhisi) |
 | `{p}ERR_RD_INFO` | `CODE[15:0]`, `ADDR[31:16]` |
 | `{p}BIT_RD_PULSE` / `{p}BIT_RD_NULL` | `DUR[15:0]`, `ERR[31:16]` (`BIT_RD_NULL` okununca pointer +1) |
+| `{p}LAST_WORD` *(IP 2.2)* | `TX_WORD` düzeninde: `LABEL_VAL[7:0]` (octal, hattaki ters sıra decoder'da çevrilmiş), `SDI[9:8]`, `DATA[28:10]`, `SSM[30:29]`, `PARITY[31]`; 32 bit tek okumada da okunur |
+| `{p}WORD_STREAM` / `{p}ERR_STREAM` / `{p}BIT_STREAM` *(IP 2.2)* | Akış okuma: her okuma kaydın sıradaki parçası (Word 5, Error 4, Bit 2 parça), son parçada pointer +1. `RADDR` bir kez yazılıp sabit adresli tek burst (`R<5N>`) ile RAM baştan sona okunur; uygulama IP ≥ 2.2'de bunu kullanır, eski IP'de kayıt başına okur |
+| `{p}CTRL` | `ENABLE[0]` (**IP 2.2: reset 1**, logger açık), `FREEZE[1]`, `CLEAR[2]` (darbe) |
 
 `{p}` = `TB_` (TX BIT) veya `RX{n}_`. Tam liste: `vhdl/axil/arinc429_axil_regs.md`.
 
@@ -210,7 +213,7 @@ doğrulama): [`vhdl/doc/DESIGN.md`](vhdl/doc/DESIGN.md).
 **Kontrol** sekmesindeki **IP Durumu** (bağlanınca otomatik çalışır), RX/TB'nin *hiç kayıt tutmamasına ve hata da
 vermemesine* yol açan durumları karttan okuyarak listeler ve tek tıkla düzeltir:
 
-- `CTRL.ENABLE=0` (reset sonrası varsayılan: logger kapalı, Word ve hata kaydedilmez), `CTRL.FREEZE=1`, `GLOBAL_FREEZE=1`
+- `CTRL.ENABLE=0` (logger kapalı, Word ve hata kaydedilmez; IP 2.2'de reset değeri 1, önceki sürümlerde 0), `CTRL.FREEZE=1`, `GLOBAL_FREEZE=1`
 - Hat teşhisi (`STATUS.LINE_HIGH/LINE_LOW/SYNC_WAIT` örneklenir): hat sürekli `11` (alıcı çıkışı ters / pull-up /
   besleme yok), decoder senkron bekliyor, hatta aktivite yok (bağlanmamış `rx_high/rx_low`)
 - IP kimliği / sürümü (bitstream ile harita uyumu), `CLK_HZ` ile Config sekmesi saati, TX bit süresinin RX/TB
