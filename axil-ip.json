@@ -1,0 +1,16 @@
+{
+  "format": "axil-ip-package",
+  "protocol": 1,
+  "id": "arinc429",
+  "name": "ARINC 429",
+  "version": "2.2.0",
+  "desc": {
+    "en": "ARINC 429 IP: RX / TX / TX BIT channels behind an AXI4-Lite slave (VHDL core). Interface: Config calculation, RX capture and decode, waveforms, TX live control.",
+    "tr": "ARINC 429 IP: AXI4-Lite slave arkasında RX / TX / TX BIT kanalları (VHDL çekirdek). Arayüz: Config hesabı, RX okuma ve çözümleme, dalga formları, TX canlı kontrol."
+  },
+  "library": "arinc429.axlib.json",
+  "hdl": "vhdl/rtl",
+  "interface": ".",
+  "docs": ["docs", "vhdl/doc"],
+  "tests": "tests"
+}

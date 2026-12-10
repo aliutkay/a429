@@ -14,8 +14,11 @@ okumaları inceleme) çalışır.
    ```bash
    pip install -r requirements.txt
    ```
-2. **IP kütüphanesi (önerilen):** AXIL Studio → **IP Library** → *Kütüphaneler* → bu reponun kökündeki
-   `arinc429.axlib.json` dosyasını açın. Kütüphanede `ARINC429` IP'si (sürüm `2.2.0`, 100 register,
+2. **IP paketi (önerilen):** AXIL Studio → **IP Library** → *IP paketi aç…* → bu reponun klasörünü seçin.
+   Repo bir AXIL Studio IP paketidir (`axil-ip.json`): kütüphane `arinc429.axlib.json`, HDL `vhdl/rtl`,
+   arayüz kök klasördeki `axil-interface.json`, belgeler `docs/` ve `vhdl/doc/` (IP Library → *Belgeler*).
+   Yalnızca kütüphane dosyasını *Kütüphane aç…* ile açmak da olur.
+   Kütüphanede `ARINC429` IP'si (sürüm `2.2.0`, 100 register,
    *IP arayüzü* `arinc429`, HDL Generator için tam `regspec` ve `sources` ile vhdl/rtl dosyaları) bulunur; *Projeye al* / *Adres haritasına ekle* ile
    projeye yerleştirin. Kütüphane `axil-interface.json` ile aynı klasörde olduğundan Debug Bridge arayüzü
    ek ayar olmadan bulur.
