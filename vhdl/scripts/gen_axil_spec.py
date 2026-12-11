@@ -33,8 +33,8 @@ build_regspec = ipmap.build_regspec
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
-# AXIL Studio HDL generator of the IP (generator/axil-generator.json): the same settings from the HDL
-# Generator's Configure… window, for each project (register map and arinc429_ip.vhd)
+# AXIL Studio HDL generator of the IP (generator/axil-generator.json): the same settings for each
+# instance in a project (its register map, its slave <instance>_axil and its top <instance>_ip.vhd)
 HDL_GEN = "arinc429"
 
 # IP'nin değişmeyen HDL'i, derleme sırasıyla (depo köküne göre; vhdl/scripts/run_tests.sh ile aynı).
@@ -142,7 +142,7 @@ _PK_RSP_W = 41
 _PK_HDR = [
     "--   REQ-1 : Dış bus arayüzü HDL Designer uyumlu paketli 32-bit AXI4-Lite Slave",
     "--           (SLAVE_AXI_REQ / SLAVE_AXI_RSP) olup tek saat domain'inde",
-    "--           (S_AXI_ACLK, S_AXI_ARESETN) çalışır. Paket düzeni (arinc429_axil_pk.v):",
+    "--           (S_AXI_ACLK, S_AXI_ARESETN) çalışır. Paket düzeni ({module}_pk.v):",
     "--             REQ[110:0] = AWADDR[110:79] AWPROT[78:76] AWVALID[75] WDATA[74:43]",
     "--                          WSTRB[42:39] WVALID[38] BREADY[37] ARADDR[36:5]",
     "--                          ARPROT[4:2] ARVALID[1] RREADY[0]",
@@ -150,7 +150,7 @@ _PK_HDR = [
     "--                          ARREADY[35] RDATA[34:3] RRESP[2:1] RVALID[0]",
 ]
 _PK_ENT_PORTS = [
-    "        -- AXI4-Lite Slave, HDL Designer paketli (AXIL Studio arinc429_axil_pk)",
+    "        -- AXI4-Lite Slave, HDL Designer paketli (AXIL Studio {module}_pk)",
     "        S_AXI_ACLK    : in  std_logic;                        -- IP clock'u (AXI ve ARINC mantığı ortak)",
     "        S_AXI_ARESETN : in  std_logic;                        -- AXI reset'i, aktif-düşük",
     f"        SLAVE_AXI_REQ : in  std_logic_vector({_PK_REQ_W - 1} downto 0);   -- paketli AXI4-Lite istek kanalları",
@@ -199,6 +199,7 @@ def build_top_vhd(
     has_bitdiag: bool = True,
     clk_hz: int = 50_000_000,
     ram_style: str = "auto",
+    entity: str = "arinc429_ip",
 ) -> str:
     """AXIL Studio arinc429_axil (AXI4-Lite slave) + arinc429_core (VHDL) top wrapper üretir.
 
@@ -250,7 +251,7 @@ def build_top_vhd(
 
     lines = [
         "--------------------------------------------------------------------------------",
-        "-- Dosya    : arinc429_ip.vhd",
+        f"-- Dosya    : {entity}.vhd",
         "-- Standart : VHDL-93 / VHDL-2008",
         "-- Blok     : ARINC 429 IP üst modülü",
         "--",
@@ -273,7 +274,7 @@ def build_top_vhd(
         "--     olarak çekirdeğe generic ile geçirilir.",
         "--",
         "-- Gereksinimler:",
-        *(_PK_HDR if packed else [
+        *([x.format(module=module) for x in _PK_HDR] if packed else [
         "--   REQ-1 : Dış bus arayüzü standart 32-bit AXI4-Lite Slave (S_AXI_*) olup",
         "--           tek saat domain'inde (S_AXI_ACLK, S_AXI_ARESETN) çalışır.",
         ]),
@@ -297,14 +298,14 @@ def build_top_vhd(
         "use ieee.std_logic_1164.all;",
         "use work.a429_pkg.all;",
         "",
-        "entity arinc429_ip is",
+        f"entity {entity} is",
         "    generic (",
         *([] if packed else ["        C_AXI_ADDR_WIDTH     : positive := 32;"]),
         "        G_SYNC_STAGES        : positive := 4;   -- alıcı girişi CDC kademe sayısı",
         "        G_CHK_FIFO_DEPTH     : positive := 4    -- TX BIT checker FIFO derinliği",
         "    );",
         "    port (",
-        *(_PK_ENT_PORTS if packed else [
+        *([x.replace("{module}", module) for x in _PK_ENT_PORTS] if packed else [
         "        -- AXI4-Lite Slave (AXIL Studio / easyaxil)",
         "        S_AXI_ACLK    : in  std_logic;",
         "        S_AXI_ARESETN : in  std_logic;",
@@ -338,9 +339,9 @@ def build_top_vhd(
         f"        rx_high       : in  std_logic_vector({n_rx_vec - 1} downto 0) := (others => '0');   -- RX alıcıları ROUTA",
         f"        rx_low        : in  std_logic_vector({n_rx_vec - 1} downto 0) := (others => '0')    -- RX alıcıları ROUTB",
         "    );",
-        "end entity arinc429_ip;",
+        f"end entity {entity};",
         "",
-        "architecture rtl of arinc429_ip is",
+        f"architecture rtl of {entity} is",
         "",
         f"    component {module}_pk is" if packed else f"    component {module} is",
         *([] if packed else [

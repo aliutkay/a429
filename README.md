@@ -202,15 +202,16 @@ doğrulama): [`vhdl/doc/DESIGN.md`](vhdl/doc/DESIGN.md).
   ```bash
   python vhdl/scripts/gen_axil_spec.py --clk-hz 50000000 --word-depth 64 --err-depth 64 --axil-studio ../axil-studio
   ```
-- **AXIL Studio HDL Generator:** aynı ayarlar AXIL Studio'nun içinden de seçilebilir. `generator/` klasöründeki
-  üretici (`axil-generator.json`, `"scope": "ip"`) kütüphanedeki IP'ye (`"hdl_gen": "arinc429"`) bağlıdır:
-  HDL Generator'da ARINC429 satırı → *Configure…* (ya da System Builder'da örneğin sağ tık menüsü → *Configure HDL
-  block*) saat, RX kanal sayısı, TX / TX BIT, Word / Error RAM derinliği, Bit Diagnostic, RAM stili ve top
-  portlarını (paketli / düz S_AXI) sorar. Sonuç projeye işlenir: IP'nin register haritası bu ayarlara göre
-  değişir (Debug Bridge, C header ve AXI4-Lite slave onu izler) ve export'ta `arinc429_ip.vhd` bu ayarlarla
-  üretilmiş haliyle yazılır; `vhdl/rtl` altındaki diğer dosyalar değişmez. Varsayılan ayarlar depodaki
-  `arinc429_ip.vhd` ve kütüphanedeki haritanın aynısını verir. Ayar projeye özeldir; depo dosyalarını
-  değiştirmek için komut satırı betiği kullanılır.
+- **AXIL Studio'dan yapılandırma:** aynı ayarlar AXIL Studio'nun içinden her örnek için ayrı seçilir; aynı
+  tasarımda farklı ayarlı ARINC 429'lar olabilir. `generator/` klasöründeki üretici (`axil-generator.json`,
+  `"wrap": false`) kütüphanedeki IP'ye (`"hdl_gen": "arinc429"`) bağlıdır. System Builder'da örnek seçilince sağ
+  paneldeki *IP AYARLARI* kartında (ya da HDL Generator'da) *Configure…* saat, RX kanal sayısı, TX / TX BIT,
+  Word / Error RAM derinliği, Bit Diagnostic, RAM stili ve top portlarını (paketli / düz S_AXI) sorar. Sonuç
+  örneğe işlenir: örneğin register haritası değişir (Debug Bridge, C header ve adres penceresi izler), export'ta
+  örneğe özel slave `<örnek>_axil.v` ve top `<örnek>_ip.vhd` yazılır. `vhdl/rtl` altındaki diğer dosyalar tüm
+  örneklerce paylaşılır; depodaki `arinc429_ip.vhd` export'a girmez. Varsayılan ayarlar kütüphanedeki haritanın
+  ve depodaki top'un aynısını (yalnızca modül adları örneğe göre) verir. Depo dosyalarını değiştirmek için komut
+  satırı betiği kullanılır.
 - **Hedef araçlar:** üreticiden bağımsız VHDL-93/2008; Intel Quartus, Microchip Libero ve AMD Vivado attribute'ları
   birlikte bulunur.
 - **Doğrulama:**

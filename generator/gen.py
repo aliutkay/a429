@@ -1,9 +1,11 @@
-"""AXIL Studio HDL generator of the ARINC 429 IP ("scope": "ip": one configuration for the IP).
+"""AXIL Studio HDL generator of the ARINC 429 IP ("wrap": false: it writes each instance's HDL).
 
-The settings are those of vhdl/scripts/gen_axil_spec.py. The result is the IP's register map for
-these settings (regspec) and the VHDL top arinc429_ip.vhd with the configuration built in (files);
-AXIL Studio makes the AXI4-Lite slave (arinc429_axil.v / arinc429_axil_pk.v) from the register map.
-The other files of vhdl/rtl do not change.
+Every instance has its own settings (those of vhdl/scripts/gen_axil_spec.py), so one design can hold
+ARINC 429 blocks with different channels, depths and clocks. The result is the instance's register map
+(regspec, slave module <instance>_axil) and its VHDL top <instance>_ip.vhd with the configuration
+built in (files); AXIL Studio makes the slave (<instance>_axil.v / _pk.v) from the register map. The
+other files of vhdl/rtl are shared and do not change; vhdl/rtl/arinc429_ip.vhd (the repository's own
+top) is not needed (drop).
 """
 import importlib.util
 import os
@@ -21,8 +23,8 @@ _spec = importlib.util.spec_from_file_location("gen_axil_spec", os.path.join(REP
 gas = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gas)
 
-MODULE = "arinc429_axil"        # the slave module (AXIL Studio sends the project's own name)
-TOP_FILE = "arinc429_ip.vhd"
+MODULE = "arinc429_axil"        # the slave module (AXIL Studio sends the instance's: <instance>_axil)
+REPO_TOP = "arinc429_ip.vhd"    # the repository's top: each instance has its own
 
 
 def _pow2(lo, hi):
@@ -69,9 +71,19 @@ def config(s):
                 edepth_log2=_log2(s["err_depth"]), bitdiag_log2=_log2(s["bitdiag_words"]))
 
 
+def _ident(v, default):
+    v = str(v or "")
+    return v if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", v) else default
+
+
 def module():
-    m = str(axil_gen.REQUEST.get("module") or MODULE)
-    return m if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", m) else MODULE
+    return _ident(axil_gen.REQUEST.get("module"), MODULE)
+
+
+def entity():
+    """The instance's top entity: <instance>_ip (the slave <instance>_axil -> <instance>_ip)."""
+    m = module()
+    return (m[:-5] if m.endswith("_axil") else m) + "_ip" if m != MODULE else "arinc429_ip"
 
 
 def compute(s):
@@ -88,7 +100,10 @@ def compute(s):
         r.errors.append(str(exc))
         return r
     r.regspec = spec
-    r.files = {TOP_FILE: gas.build_top_vhd(module=mod, packed=s["packed"], ram_style=s["ram_style"], **cfg)}
+    top = entity()
+    r.files = {f"{top}.vhd": gas.build_top_vhd(module=mod, packed=s["packed"], ram_style=s["ram_style"],
+                                               entity=top, **cfg)}
+    r.drop = [REPO_TOP]
     span = max(int(x["offset"], 0) for x in spec["registers"]) + 4
     if s["num_rx"] == 0 and not s["tx"]:
         r.warnings.append({"en": "no RX and no TX channel", "tr": "ne RX ne TX kanalı var"})
@@ -97,18 +112,11 @@ def compute(s):
                  f"{s['clock_mhz']:g} MHz, Word {s['word_depth']} / Error {s['err_depth']}")
     hs, ls = hw["rx_hs"], hw["rx_ls"]
     r.info = [
-        ({"en": "Clock", "tr": "Saat"}, f"{s['clock_mhz']:g} MHz"),
-        ({"en": "RX channels", "tr": "RX kanalı"}, str(cfg["num_rx"])),
-        ({"en": "TX / TX BIT", "tr": "TX / TX BIT"}, f"{mark(cfg['has_tx'])} / {mark(cfg['has_txbit'])}"),
-        ({"en": "Word / Error RAM", "tr": "Word / Error RAM"}, f"{s['word_depth']} / {s['err_depth']}"),
         ({"en": "Registers", "tr": "Register sayısı"}, str(len(spec["registers"]))),
         ({"en": "Register span", "tr": "Register alanı"}, f"0x{span:X}"),
-        ({"en": "RX HS bit (clocks, min–max)", "tr": "RX HS bit (çevrim, min–max)"}, f"{hs['min_bit']}–{hs['max_bit']}"),
-        ({"en": "RX LS bit (clocks, min–max)", "tr": "RX LS bit (çevrim, min–max)"}, f"{ls['min_bit']}–{ls['max_bit']}"),
-        ({"en": "Bit Diagnostic", "tr": "Bit Diagnostic"},
-         f"{s['bitdiag_words']} word" if s["bitdiag"] else "✗"),
-        ({"en": "RAM style", "tr": "RAM stili"}, s["ram_style"]),
-        ({"en": "VHDL top", "tr": "VHDL top"}, f"{TOP_FILE} ({'packed' if s['packed'] else 'S_AXI'})"),
+        ({"en": "RX HS bit (clocks)", "tr": "RX HS bit (çevrim)"}, f"{hs['min_bit']}–{hs['max_bit']}"),
+        ({"en": "RX LS bit (clocks)", "tr": "RX LS bit (çevrim)"}, f"{ls['min_bit']}–{ls['max_bit']}"),
+        ({"en": "VHDL top", "tr": "VHDL top"}, f"{top}.vhd"),
     ]
     return r
 
