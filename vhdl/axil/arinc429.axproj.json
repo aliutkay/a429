@@ -8,6 +8,7 @@
       "desc": "ARINC 429 IP (1 RX, TX=Var, TX BIT=Var, 50 MHz)",
       "version": "2.2.0",
       "panel": "arinc429",
+      "hdl_gen": "arinc429",
       "regspec": {
         "format": "axil-regspec",
         "version": 1,

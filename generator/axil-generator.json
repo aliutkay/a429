@@ -1,0 +1,15 @@
+{
+  "format": "axil-generator",
+  "protocol": 1,
+  "id": "arinc429",
+  "version": "1.0.0",
+  "scope": "ip",
+  "title": {"en": "ARINC 429 IP generator", "tr": "ARINC 429 IP üreteci"},
+  "desc": {
+    "en": "ARINC 429 IP: clock, RX channels, TX / TX BIT, RAM depths, Bit Diagnostic, RAM style -> register map and the VHDL top arinc429_ip.vhd (HS / LS presets from the clock)",
+    "tr": "ARINC 429 IP: saat, RX kanalları, TX / TX BIT, RAM derinlikleri, Bit Diagnostic, RAM stili -> register haritası ve VHDL top arinc429_ip.vhd (HS / LS preset'leri saatten)"
+  },
+  "module": "arinc429_ip",
+  "source": "../vhdl/rtl/arinc429_ip.vhd",
+  "command": ["{python}", "gen.py"]
+}

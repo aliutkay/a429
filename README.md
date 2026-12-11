@@ -202,6 +202,15 @@ doğrulama): [`vhdl/doc/DESIGN.md`](vhdl/doc/DESIGN.md).
   ```bash
   python vhdl/scripts/gen_axil_spec.py --clk-hz 50000000 --word-depth 64 --err-depth 64 --axil-studio ../axil-studio
   ```
+- **AXIL Studio HDL Generator:** aynı ayarlar AXIL Studio'nun içinden de seçilebilir. `generator/` klasöründeki
+  üretici (`axil-generator.json`, `"scope": "ip"`) kütüphanedeki IP'ye (`"hdl_gen": "arinc429"`) bağlıdır:
+  HDL Generator'da ARINC429 satırı → *Configure…* (ya da System Builder'da örneğin sağ tık menüsü → *Configure HDL
+  block*) saat, RX kanal sayısı, TX / TX BIT, Word / Error RAM derinliği, Bit Diagnostic, RAM stili ve top
+  portlarını (paketli / düz S_AXI) sorar. Sonuç projeye işlenir: IP'nin register haritası bu ayarlara göre
+  değişir (Debug Bridge, C header ve AXI4-Lite slave onu izler) ve export'ta `arinc429_ip.vhd` bu ayarlarla
+  üretilmiş haliyle yazılır; `vhdl/rtl` altındaki diğer dosyalar değişmez. Varsayılan ayarlar depodaki
+  `arinc429_ip.vhd` ve kütüphanedeki haritanın aynısını verir. Ayar projeye özeldir; depo dosyalarını
+  değiştirmek için komut satırı betiği kullanılır.
 - **Hedef araçlar:** üreticiden bağımsız VHDL-93/2008; Intel Quartus, Microchip Libero ve AMD Vivado attribute'ları
   birlikte bulunur.
 - **Doğrulama:**

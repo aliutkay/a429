@@ -33,6 +33,10 @@ build_regspec = ipmap.build_regspec
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
+# AXIL Studio HDL generator of the IP (generator/axil-generator.json): the same settings from the HDL
+# Generator's Configure… window, for each project (register map and arinc429_ip.vhd)
+HDL_GEN = "arinc429"
+
 # IP'nin değişmeyen HDL'i, derleme sırasıyla (depo köküne göre; vhdl/scripts/run_tests.sh ile aynı).
 # AXIL Studio IP kaydında "sources" olarak durur; HDL Generator export'u bunları ip/<IP>/ altına kopyalar.
 RTL_SOURCES = [
@@ -80,6 +84,7 @@ def build_axproj(spec: dict, ip_name: str = "ARINC429", base: int = 0x40000000, 
                 "desc": spec["desc"],
                 "version": spec["ip_version"],
                 "panel": "arinc429",
+                "hdl_gen": HDL_GEN,
                 "regspec": spec,
                 "sources": rtl_sources(outdir),
                 "registers": ip_regs,
@@ -110,7 +115,7 @@ def build_axlib(proj: dict, updated: str = "", lib_dir: str = REPO) -> dict:
 
     entries = []
     for ip in proj["ips"]:
-        ipd = {k: ip[k] for k in ("name", "desc", "version", "panel") if ip.get(k)}
+        ipd = {k: ip[k] for k in ("name", "desc", "version", "panel", "hdl_gen") if ip.get(k)}
         ipd["sources"] = rtl_sources(lib_dir)
         ipd["registers"] = ip["registers"]
         entry = {"ip": ipd, "updated": updated or datetime.date.today().isoformat()}
